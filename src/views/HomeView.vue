@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
-import { Button } from "primevue";
 import { onMounted, onUnmounted, ref } from "vue";
 import gsap from "gsap";
 import Lenis from "lenis";
@@ -17,6 +16,55 @@ const navigateToLogin = () => {
 const navigateToRegister = () => {
   router.push("/auth/register");
 };
+
+const scrollTo = (target: string) => {
+  const el = scrollWrapper.value?.querySelector(target) as HTMLElement | null;
+  if (!el) return;
+  if (lenis) {
+    lenis.scrollTo(el);
+    return;
+  }
+  el.scrollIntoView({ behavior: "smooth" });
+};
+
+const navLinks = [
+  { label: "Features", target: "#features" },
+  { label: "Principle", target: "#about" },
+  { label: "Pricing", target: "#pricing" },
+];
+
+const heroNotes = [
+  "End-to-end encrypted",
+  "No algorithms",
+  "Web & Android",
+];
+
+const features = [
+  {
+    index: "01",
+    icon: "lucide:zap",
+    title: "Instant by design",
+    body: "Messages arrive the moment you press send. No spinners, no waiting, no friction between a thought and the conversation.",
+  },
+  {
+    index: "02",
+    icon: "lucide:shield-check",
+    title: "Private by default",
+    body: "End-to-end encryption and considered permissions keep every conversation between the people who are in it.",
+  },
+  {
+    index: "03",
+    icon: "lucide:layers",
+    title: "A calmer interface",
+    body: "Tonal layers, generous space, and zero clutter. The interface steps back so the conversation can lead.",
+  },
+  {
+    index: "04",
+    icon: "lucide:smartphone",
+    title: "Everywhere you are",
+    body: "A considered experience on the web and Android, with your conversations always within reach.",
+  },
+];
 
 const pricingPlans = [
   {
@@ -65,8 +113,43 @@ const pricingPlans = [
   },
 ];
 
+const footerGroups = [
+  {
+    title: "Product",
+    links: [
+      { label: "Features", target: "#features" },
+      { label: "Pricing", target: "#pricing" },
+      { label: "Download", target: "#top" },
+      { label: "Changelog", target: "#top" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "About", target: "#about" },
+      { label: "Careers", target: "#top" },
+      { label: "Journal", target: "#top" },
+      { label: "Contact", target: "#top" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Privacy Policy", target: "#top" },
+      { label: "Terms of Service", target: "#top" },
+      { label: "Cookie Policy", target: "#top" },
+    ],
+  },
+];
+
+const socials = [
+  { icon: "lucide:twitter", label: "Twitter" },
+  { icon: "lucide:github", label: "GitHub" },
+  { icon: "lucide:linkedin", label: "LinkedIn" },
+];
+
 onMounted(() => {
-  // Setup Lenis for smooth scrolling on the specific wrapper
+  // Smooth scrolling inside the landing wrapper
   if (scrollWrapper.value) {
     lenis = new Lenis({
       wrapper: scrollWrapper.value,
@@ -75,33 +158,32 @@ onMounted(() => {
     });
   }
 
-  // Setup GSAP entry animations
   const tl = gsap.timeline();
-  tl.from(".gsap-badge", {
-    y: 20,
+  tl.from(".gsap-eyebrow", {
+    y: 16,
     opacity: 0,
-    duration: 0.6,
+    duration: 0.5,
     ease: "power3.out",
   })
     .from(
       ".gsap-title",
-      { y: 30, opacity: 0, duration: 0.8, ease: "power3.out" },
-      "-=0.4",
+      { y: 28, opacity: 0, duration: 0.8, ease: "power3.out" },
+      "-=0.3",
     )
     .from(
       ".gsap-desc",
-      { y: 20, opacity: 0, duration: 0.6, ease: "power3.out" },
-      "-=0.6",
+      { y: 18, opacity: 0, duration: 0.6, ease: "power3.out" },
+      "-=0.5",
     )
     .from(
       ".gsap-cta",
-      { y: 20, opacity: 0, duration: 0.6, stagger: 0.1, ease: "power3.out" },
-      "-=0.4",
+      { y: 16, opacity: 0, duration: 0.5, stagger: 0.08, ease: "power3.out" },
+      "-=0.35",
     )
     .from(
       ".gsap-mockup",
-      { y: 50, opacity: 0, duration: 1, ease: "power4.out" },
-      "-=0.6",
+      { y: 36, opacity: 0, duration: 0.9, ease: "power4.out" },
+      "-=0.5",
     );
 });
 
@@ -113,187 +195,263 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Wrapper for Lenis -->
   <div
     ref="scrollWrapper"
-    class="w-full h-full overflow-y-auto overflow-x-hidden bg-slate-900 text-white selection:bg-indigo-500 selection:text-white relative"
+    class="w-full h-full overflow-y-auto overflow-x-hidden bg-surface text-on-surface font-body antialiased [color-scheme:light] selection:bg-vault selection:text-white relative"
   >
-    <!-- Content container for Lenis -->
     <div class="h-full flex flex-col relative">
-      <!-- Background Gradient Effects -->
-      <div
-        class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-600/30 blur-[120px] rounded-full pointer-events-none"
-      ></div>
-      <div
-        class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-600/20 blur-[120px] rounded-full pointer-events-none"
-      ></div>
-
       <!-- Navigation -->
-      <nav
-        class="sticky top-0 z-50 w-full backdrop-blur-xl bg-slate-900/70 border-b border-white/10 transition-all duration-300"
-      >
-        <div
-          class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between"
-        >
-          <div class="flex items-center gap-3">
-            <div
-              class="w-10 h-10 rounded-xl bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30"
-            >
-              <Icon
-                icon="lucide:message-square-dashed"
-                class="text-white text-2xl"
-              />
-            </div>
-            <span class="text-2xl font-bold tracking-tight">Atelier</span>
-          </div>
+      <header class="sticky top-0 z-50">
+        <div class="bg-surface-lowest/75 backdrop-blur-[20px]">
           <div
-            class="hidden md:flex items-center gap-8 font-medium text-slate-300"
+            class="max-w-[1180px] mx-auto px-6 md:px-10 h-20 flex items-center justify-between"
           >
-            <a href="#features" class="hover:text-white transition-colors"
-              >Features</a
+            <a
+              href="#top"
+              class="flex items-center gap-3"
+              @click.prevent="scrollTo('#top')"
             >
-            <a href="#pricing" class="hover:text-white transition-colors"
-              >Pricing</a
-            >
-            <a href="#about" class="hover:text-white transition-colors"
-              >About</a
-            >
-          </div>
-          <div class="flex items-center gap-4">
-            <Button
-              label="Log in"
-              variant="text"
-              class="text-slate-300! hover:text-white! font-semibold!"
-              @click="navigateToLogin"
-            />
-            <Button
-              label="Sign up"
-              class="bg-white! text-slate-900! border-none! font-semibold! hover:bg-slate-200! transition-colors shadow-lg px-6! rounded-full!"
-              @click="navigateToRegister"
-            />
-          </div>
-        </div>
-      </nav>
-
-      <!-- Hero Section -->
-      <section
-        class="relative pt-32 pb-20 px-6 max-w-7xl mx-auto flex flex-col items-center text-center z-10 w-full"
-      >
-        <div
-          class="gsap-badge inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 mb-8 backdrop-blur-sm"
-        >
-          <span
-            class="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"
-          ></span>
-          <span class="text-sm font-medium text-slate-300"
-            >v2.0 is now live</span
-          >
-        </div>
-
-        <h1
-          class="gsap-title text-5xl md:text-7xl font-extrabold tracking-tight mb-8 leading-tight max-w-4xl text-transparent bg-clip-text bg-linear-to-r from-white via-slate-200 to-slate-400"
-        >
-          Communication made <br class="hidden md:block" />
-          <span
-            class="text-transparent bg-clip-text bg-linear-to-r from-indigo-400 to-purple-500"
-            >effortless & beautiful</span
-          >
-        </h1>
-
-        <p
-          class="gsap-desc text-lg md:text-xl text-slate-400 max-w-2xl mb-12 leading-relaxed"
-        >
-          Atelier is the modern chat application designed to bring your teams,
-          friends, and communities together in one seamless, lightning-fast
-          platform.
-        </p>
-
-        <div
-          class="flex flex-col sm:flex-row gap-4 items-center w-full sm:w-auto justify-center flex-wrap"
-        >
-          <Button
-            label="Get Started for Free"
-            class="gsap-cta bg-linear-to-r! from-indigo-500! to-purple-600! border-none! font-semibold! px-8! py-4! rounded-full! shadow-xl shadow-indigo-500/20 hover:shadow-indigo-500/40 transition-all hover:scale-105 w-full sm:w-auto"
-            @click="navigateToRegister"
-          />
-          <Button
-            class="gsap-cta bg-green-600! text-white! border-none! font-semibold! px-8! py-4! rounded-full! shadow-xl shadow-green-600/20 hover:shadow-green-600/40 transition-all hover:scale-105 hover:bg-green-500! w-full sm:w-auto flex items-center justify-center gap-2"
-          >
-            <Icon icon="mdi:android" class="text-xl" />
-            <span>Download for Android</span>
-          </Button>
-          <a href="#pricing" class="gsap-cta w-full sm:w-auto block">
-            <Button
-              label="View Pricing"
-              variant="outlined"
-              class="text-white! border-white/20! font-semibold! px-8! py-4! rounded-full! hover:bg-white/5! transition-all w-full"
-            />
-          </a>
-        </div>
-
-        <!-- App Mockup Visual -->
-        <div
-          class="gsap-mockup mt-24 w-full max-w-5xl rounded-2xl bg-slate-800/50 p-4 border border-white/10 shadow-2xl backdrop-blur-xl relative group"
-        >
-          <div
-            class="absolute inset-0 bg-linear-to-t from-slate-900 via-transparent to-transparent z-10 rounded-2xl pointer-events-none"
-          ></div>
-          <div
-            class="rounded-xl overflow-hidden bg-[#0F172A] border border-slate-700 flex flex-col h-100 md:h-150 relative"
-          >
-            <!-- Mockup Header -->
-            <div
-              class="h-14 border-b border-slate-700 bg-slate-800/80 flex items-center px-4 gap-4"
-            >
-              <div class="flex gap-2">
-                <div class="w-3 h-3 rounded-full bg-red-500/80"></div>
-                <div class="w-3 h-3 rounded-full bg-yellow-500/80"></div>
-                <div class="w-3 h-3 rounded-full bg-green-500/80"></div>
-              </div>
-              <div
-                class="mx-auto px-12 py-1.5 rounded-md bg-slate-900/50 text-xs text-slate-400 font-mono border border-slate-700/50"
+              <span
+                class="w-10 h-10 rounded-xl bg-linear-to-br from-vault to-vault-soft grid place-items-center"
               >
-                atelier.my.id
+                <Icon
+                  icon="lucide:message-square-dashed"
+                  class="text-white text-xl"
+                />
+              </span>
+              <span
+                class="font-display text-xl font-bold tracking-[-0.02em] text-on-surface"
+                >Atelier</span
+              >
+            </a>
+
+            <nav class="hidden md:flex items-center gap-9">
+              <a
+                v-for="link in navLinks"
+                :key="link.label"
+                :href="link.target"
+                class="text-[13px] font-medium uppercase tracking-[0.08em] text-on-surface-variant transition-colors hover:text-on-surface"
+                @click.prevent="scrollTo(link.target)"
+                >{{ link.label }}</a
+              >
+            </nav>
+
+            <div class="flex items-center gap-5">
+              <button
+                type="button"
+                class="hidden sm:inline text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+                @click="navigateToLogin"
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                class="rounded-full bg-linear-to-br from-vault to-vault-soft px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+                @click="navigateToRegister"
+              >
+                Sign up
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Hero -->
+      <section id="top" class="relative">
+        <div
+          class="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_85%_0%,rgba(0,11,96,0.05),transparent_70%)]"
+        ></div>
+
+        <div
+          class="relative max-w-[1180px] mx-auto px-6 md:px-10 pt-16 md:pt-24 pb-20 md:pb-28"
+        >
+          <div class="grid lg:grid-cols-12 gap-14 lg:gap-10 items-center">
+            <div class="lg:col-span-6">
+              <div class="gsap-eyebrow flex items-center gap-3">
+                <span class="h-px w-8 bg-vault"></span>
+                <span
+                  class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant"
+                  >The digital atelier</span
+                >
+              </div>
+
+              <h1
+                class="gsap-title font-display mt-7 text-4xl sm:text-[3.4rem] lg:text-[4.4rem] leading-[0.95] tracking-[-0.035em] font-extrabold text-on-surface"
+              >
+                Conversation,<br />
+                <span class="text-vault">composed.</span>
+              </h1>
+
+              <p
+                class="gsap-desc mt-8 max-w-md text-[1.0625rem] leading-relaxed text-on-surface-variant"
+              >
+                Atelier is a calm, considered space where teams, studios, and
+                communities talk without the noise.
+              </p>
+
+              <div
+                class="gsap-cta mt-10 flex flex-col sm:flex-row sm:items-center gap-3"
+              >
+                <button
+                  type="button"
+                  class="rounded-full bg-linear-to-br from-vault to-vault-soft px-7 py-3.5 text-sm font-semibold text-white transition hover:brightness-110"
+                  @click="navigateToRegister"
+                >
+                  Create your account
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center gap-2 rounded-full bg-surface-low px-7 py-3.5 text-sm font-semibold text-on-surface transition hover:bg-surface-high"
+                >
+                  <Icon icon="mdi:android" class="text-lg" />
+                  Download for Android
+                </button>
+              </div>
+
+              <div class="mt-12 flex flex-wrap items-center gap-x-8 gap-y-3">
+                <span
+                  v-for="note in heroNotes"
+                  :key="note"
+                  class="text-[11px] font-medium uppercase tracking-[0.16em] text-on-surface-variant/70"
+                  >{{ note }}</span
+                >
               </div>
             </div>
-            <!-- Mockup Body -->
-            <div class="flex flex-1 overflow-hidden">
-              <!-- Sidebar -->
-              <div
-                class="w-64 border-r border-slate-700 bg-slate-900/50 hidden sm:block p-4"
-              >
-                <div class="w-full h-8 bg-slate-800 rounded-md mb-6"></div>
-                <div class="space-y-3">
-                  <div class="w-3/4 h-4 bg-slate-800 rounded-md"></div>
-                  <div class="w-1/2 h-4 bg-slate-800 rounded-md"></div>
-                  <div class="w-5/6 h-4 bg-slate-800 rounded-md"></div>
-                </div>
-              </div>
-              <!-- Chat Area -->
-              <div class="flex-1 p-6 flex flex-col gap-4 relative">
-                <div
-                  class="self-start max-w-[80%] p-4 rounded-2xl rounded-tl-sm bg-slate-800 text-slate-300 text-sm"
-                >
-                  Hey team! Just wanted to share the latest designs for the
-                  landing page. 🚀
-                </div>
-                <div
-                  class="self-end max-w-[80%] p-4 rounded-2xl rounded-tr-sm bg-indigo-600 text-white text-sm shadow-md"
-                >
-                  Looks absolutely stunning! The gradient effects are super
-                  clean. Let's push this to staging today.
-                </div>
-                <div
-                  class="self-start max-w-[80%] p-4 rounded-2xl rounded-tl-sm bg-slate-800 text-slate-300 text-sm"
-                >
-                  Awesome, I'll prepare the PR.
+
+            <!-- App preview -->
+            <div class="lg:col-span-6">
+              <div class="gsap-mockup relative" aria-hidden="true">
+                <div class="rounded-[2rem] bg-surface-low p-2.5 sm:p-3">
+                  <div
+                    class="rounded-[1.6rem] bg-surface-lowest p-5 sm:p-6 shadow-[0_50px_90px_-50px_rgba(0,11,96,0.45)]"
+                  >
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2.5">
+                        <span
+                          class="grid h-8 w-8 place-items-center rounded-lg bg-vault"
+                        >
+                          <Icon
+                            icon="lucide:message-square-dashed"
+                            class="text-sm text-white"
+                          />
+                        </span>
+                        <div>
+                          <p
+                            class="font-display text-sm font-bold leading-none text-on-surface"
+                          >
+                            Atelier
+                          </p>
+                          <p
+                            class="mt-1 text-[10px] uppercase tracking-[0.14em] text-on-surface-variant/60"
+                          >
+                            Studio
+                          </p>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span
+                          class="grid h-8 w-8 place-items-center rounded-full bg-surface-low text-on-surface-variant"
+                        >
+                          <Icon icon="lucide:search" class="text-sm" />
+                        </span>
+                        <span
+                          class="grid h-8 w-8 place-items-center rounded-full bg-vault text-[10px] font-bold text-white"
+                          >ER</span
+                        >
+                      </div>
+                    </div>
+
+                    <div class="mt-5 grid grid-cols-[52px_1fr] gap-3">
+                      <div class="flex flex-col items-center gap-2.5">
+                        <span
+                          class="grid h-10 w-10 place-items-center rounded-xl bg-surface-low text-[10px] font-bold text-on-surface-variant"
+                          >ST</span
+                        >
+                        <span
+                          class="grid h-10 w-10 place-items-center rounded-xl bg-vault text-[10px] font-bold text-white"
+                          >ER</span
+                        >
+                        <span
+                          class="grid h-10 w-10 place-items-center rounded-xl bg-surface-low text-[10px] font-bold text-on-surface-variant"
+                          >JM</span
+                        >
+                        <span
+                          class="grid h-10 w-10 place-items-center rounded-xl bg-surface-low text-[10px] font-bold text-on-surface-variant"
+                          >AS</span
+                        >
+                        <span
+                          class="mt-1 grid h-10 w-10 place-items-center rounded-xl bg-surface-low text-on-surface-variant"
+                        >
+                          <Icon icon="lucide:plus" class="text-sm" />
+                        </span>
+                      </div>
+
+                      <div class="flex flex-col gap-3">
+                        <div
+                          class="max-w-[85%] rounded-2xl rounded-tl-md bg-surface-low px-3.5 py-2.5"
+                        >
+                          <p class="text-[11px] leading-relaxed text-on-surface">
+                            The press kit is ready. Want the link before it goes
+                            out?
+                          </p>
+                        </div>
+                        <div
+                          class="ml-auto max-w-[85%] rounded-2xl rounded-tr-md bg-vault px-3.5 py-2.5"
+                        >
+                          <p class="text-[11px] leading-relaxed text-white">
+                            Sending it to the team now — this feels right.
+                          </p>
+                        </div>
+                        <div
+                          class="flex items-center gap-2.5 rounded-xl bg-surface-low px-3 py-2.5"
+                        >
+                          <span
+                            class="grid h-8 w-8 place-items-center rounded-lg bg-surface-lowest text-vault"
+                          >
+                            <Icon icon="lucide:file-text" class="text-sm" />
+                          </span>
+                          <div>
+                            <p class="text-[10px] font-semibold text-on-surface">
+                              Brand guidelines
+                            </p>
+                            <p class="text-[9px] text-on-surface-variant/70">
+                              PDF · 2.4 MB
+                            </p>
+                          </div>
+                        </div>
+                        <div
+                          class="mt-1 flex items-center gap-2 rounded-full bg-surface-low px-4 py-2.5"
+                        >
+                          <span class="text-[10px] text-on-surface-variant/60"
+                            >Write a message…</span
+                          >
+                          <span
+                            class="ml-auto grid h-7 w-7 place-items-center rounded-full bg-vault text-white"
+                          >
+                            <Icon icon="lucide:arrow-up" class="text-xs" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <!-- Input -->
                 <div
-                  class="absolute bottom-6 left-6 right-6 h-12 bg-slate-800 rounded-full border border-slate-700 flex items-center px-4"
+                  class="absolute -left-3 bottom-10 hidden sm:flex items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 shadow-[0_30px_60px_-30px_rgba(0,11,96,0.45)] backdrop-blur-[20px]"
                 >
-                  <div class="w-full h-4 bg-slate-700/50 rounded-md"></div>
+                  <span
+                    class="grid h-9 w-9 place-items-center rounded-xl bg-vault/5 text-vault"
+                  >
+                    <Icon icon="lucide:lock" class="text-base" />
+                  </span>
+                  <div>
+                    <p class="text-[11px] font-semibold text-on-surface">
+                      End-to-end encrypted
+                    </p>
+                    <p class="text-[10px] text-on-surface-variant">
+                      Only you and your team
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -301,293 +459,316 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <!-- Features Section -->
-      <section
-        id="features"
-        class="py-24 px-6 relative z-10 bg-slate-900/50 border-y border-white/5 w-full"
-      >
-        <div class="max-w-7xl mx-auto">
-          <div class="text-center mb-16">
-            <h2 class="text-3xl md:text-5xl font-bold tracking-tight mb-4">
-              Why choose Atelier?
-            </h2>
-            <p class="text-slate-400 max-w-2xl mx-auto text-lg">
-              Designed from the ground up to provide the fastest, most reliable,
-              and aesthetically pleasing chat experience.
-            </p>
-          </div>
+      <!-- Features -->
+      <section id="features" class="bg-surface-low py-24 md:py-32">
+        <div class="max-w-[1180px] mx-auto px-6 md:px-10">
+          <div class="grid lg:grid-cols-12 gap-12 lg:gap-16">
+            <div class="lg:col-span-4 lg:sticky lg:top-28 self-start">
+              <div class="flex items-center gap-3">
+                <span class="h-px w-8 bg-vault"></span>
+                <span
+                  class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant"
+                  >Why Atelier</span
+                >
+              </div>
+              <h2
+                class="font-display mt-6 text-4xl md:text-5xl leading-[1.02] tracking-[-0.03em] font-extrabold text-on-surface"
+              >
+                Nothing extra.<br />Everything essential.
+              </h2>
+              <p class="mt-6 text-[0.95rem] leading-relaxed text-on-surface-variant">
+                Every detail is there for a reason — from the speed of a
+                message to the quietness of the interface.
+              </p>
+            </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <!-- Feature 1 -->
-            <div
-              class="p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/[0.07] transition-all hover:-translate-y-1"
-            >
-              <div
-                class="w-14 h-14 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center mb-6"
+            <div class="lg:col-span-8 grid sm:grid-cols-2 gap-4">
+              <article
+                v-for="feature in features"
+                :key="feature.index"
+                class="rounded-[1.5rem] border-[1.5px] border-vault/20 bg-surface-lowest p-7 md:p-8 transition-transform duration-300 hover:-translate-y-1"
               >
-                <Icon icon="lucide:zap" class="text-3xl" />
-              </div>
-              <h3 class="text-xl font-bold mb-3">Lightning Fast</h3>
-              <p class="text-slate-400 leading-relaxed">
-                Built on modern tech stack ensuring your messages are delivered
-                instantly with zero lag, keeping you in the flow.
-              </p>
-            </div>
-            <!-- Feature 2 -->
-            <div
-              class="p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/[0.07] transition-all hover:-translate-y-1"
-            >
-              <div
-                class="w-14 h-14 rounded-2xl bg-purple-500/20 text-purple-400 flex items-center justify-center mb-6"
-              >
-                <Icon icon="lucide:shield-check" class="text-3xl" />
-              </div>
-              <h3 class="text-xl font-bold mb-3">Secure by Default</h3>
-              <p class="text-slate-400 leading-relaxed">
-                End-to-end encryption and enterprise-grade security protocols
-                keep your conversations completely private.
-              </p>
-            </div>
-            <!-- Feature 3 -->
-            <div
-              class="p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/[0.07] transition-all hover:-translate-y-1"
-            >
-              <div
-                class="w-14 h-14 rounded-2xl bg-pink-500/20 text-pink-400 flex items-center justify-center mb-6"
-              >
-                <Icon icon="lucide:layout" class="text-3xl" />
-              </div>
-              <h3 class="text-xl font-bold mb-3">Stunning Interface</h3>
-              <p class="text-slate-400 leading-relaxed">
-                A meticulously crafted UI with rich aesthetics, smooth
-                animations, and a gorgeous dark mode that reduces eye strain.
-              </p>
+                <div class="flex items-start justify-between">
+                  <span
+                    class="grid h-12 w-12 place-items-center rounded-2xl bg-vault/5 text-vault"
+                  >
+                    <Icon :icon="feature.icon" class="text-xl" />
+                  </span>
+                  <span
+                    class="font-display text-xs font-semibold tracking-[0.18em] text-on-surface-variant/40"
+                    >{{ feature.index }}</span
+                  >
+                </div>
+                <h3
+                  class="font-display mt-7 text-xl font-bold tracking-[-0.01em] text-on-surface"
+                >
+                  {{ feature.title }}
+                </h3>
+                <p class="mt-3 text-sm leading-relaxed text-on-surface-variant">
+                  {{ feature.body }}
+                </p>
+              </article>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Pricing Section -->
-      <section id="pricing" class="py-24 px-6 relative z-10 w-full">
-        <div class="max-w-7xl mx-auto">
-          <div class="text-center mb-20">
-            <h2 class="text-3xl md:text-5xl font-bold tracking-tight mb-4">
-              Simple, transparent pricing
-            </h2>
-            <p class="text-slate-400 max-w-2xl mx-auto text-lg">
-              Choose the perfect plan that scales with your needs. No hidden
-              fees.
+      <!-- Principle -->
+      <section id="about" class="bg-surface py-24 md:py-32">
+        <div class="max-w-[980px] mx-auto px-6 md:px-10 text-center">
+          <div class="flex items-center justify-center gap-3">
+            <span class="h-px w-8 bg-vault"></span>
+            <span
+              class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant"
+              >The atelier principle</span
+            >
+            <span class="h-px w-8 bg-vault"></span>
+          </div>
+          <blockquote
+            class="font-display mt-9 text-3xl md:text-5xl leading-[1.12] tracking-[-0.03em] font-semibold text-on-surface"
+          >
+            “A workspace should feel less like software, and more like a room
+            you want to be in.”
+          </blockquote>
+          <p class="mt-8 text-sm text-on-surface-variant">
+            The Atelier design notes
+          </p>
+        </div>
+      </section>
+
+      <!-- Pricing -->
+      <section id="pricing" class="py-24 md:py-32">
+        <div class="max-w-[1180px] mx-auto px-6 md:px-10">
+          <div class="grid lg:grid-cols-12 gap-8 items-end">
+            <div class="lg:col-span-7">
+              <div class="flex items-center gap-3">
+                <span class="h-px w-8 bg-vault"></span>
+                <span
+                  class="text-[11px] font-semibold uppercase tracking-[0.24em] text-on-surface-variant"
+                  >Membership</span
+                >
+              </div>
+              <h2
+                class="font-display mt-6 text-4xl md:text-5xl leading-[1.02] tracking-[-0.03em] font-extrabold text-on-surface"
+              >
+                Three ways to belong.
+              </h2>
+            </div>
+            <p
+              class="lg:col-span-5 text-[0.95rem] leading-relaxed text-on-surface-variant lg:pb-2"
+            >
+              Simple, transparent pricing that scales with your practice. No
+              hidden fees, no surprises.
             </p>
           </div>
 
-          <div
-            class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto items-center"
-          >
-            <div
+          <div class="mt-14 grid md:grid-cols-3 gap-4 items-stretch">
+            <article
               v-for="plan in pricingPlans"
               :key="plan.name"
-              :class="[
-                'rounded-3xl p-8 relative flex flex-col h-full border transition-all duration-300 hover:-translate-y-2',
+              class="flex flex-col rounded-[1.75rem] p-8 transition-transform duration-300 hover:-translate-y-1"
+              :class="
                 plan.popular
-                  ? 'bg-slate-800/80 border-indigo-500 shadow-2xl shadow-indigo-500/20 md:scale-105 z-10'
-                  : 'bg-white/5 border-white/10 hover:border-white/20',
-              ]"
+                  ? 'border-[1.5px] border-white/20 bg-linear-to-br from-vault to-vault-soft text-white shadow-[0_40px_80px_-40px_rgba(0,11,96,0.6)]'
+                  : 'border-[1.5px] border-vault/20 bg-surface-lowest'
+              "
             >
-              <div
-                v-if="plan.popular"
-                class="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 bg-linear-to-r from-indigo-500 to-purple-500 rounded-full text-xs font-bold uppercase tracking-wider"
+              <div class="flex items-center justify-between">
+                <h3
+                  class="font-display text-xl font-bold tracking-[-0.01em]"
+                  :class="plan.popular ? 'text-white' : 'text-on-surface'"
+                >
+                  {{ plan.name }}
+                </h3>
+                <span
+                  v-if="plan.popular"
+                  class="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/60"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-white/80"></span>
+                  Most chosen
+                </span>
+              </div>
+
+              <p
+                class="mt-3 min-h-10 text-sm leading-relaxed"
+                :class="
+                  plan.popular ? 'text-white/65' : 'text-on-surface-variant'
+                "
               >
-                Most Popular
+                {{ plan.description }}
+              </p>
+
+              <div class="mt-7 flex items-end gap-1">
+                <span
+                  class="font-display text-5xl font-extrabold tracking-[-0.04em]"
+                  :class="plan.popular ? 'text-white' : 'text-on-surface'"
+                  >{{ plan.price }}</span
+                >
+                <span
+                  class="mb-1.5 text-sm"
+                  :class="
+                    plan.popular ? 'text-white/60' : 'text-on-surface-variant'
+                  "
+                  >{{ plan.period }}</span
+                >
               </div>
 
-              <div class="mb-8">
-                <h3 class="text-2xl font-bold mb-2">{{ plan.name }}</h3>
-                <p class="text-slate-400 text-sm h-10">
-                  {{ plan.description }}
-                </p>
-              </div>
-
-              <div class="mb-8 flex items-end gap-1">
-                <span class="text-5xl font-extrabold tracking-tight">{{
-                  plan.price
-                }}</span>
-                <span class="text-slate-400 mb-1">{{ plan.period }}</span>
-              </div>
-
-              <ul class="flex flex-col gap-4 mb-10 flex-1">
+              <ul class="mt-8 flex flex-1 flex-col gap-3.5">
                 <li
                   v-for="(feature, idx) in plan.features"
                   :key="idx"
                   class="flex items-start gap-3"
                 >
                   <Icon
-                    icon="lucide:check-circle-2"
-                    class="text-indigo-400 text-xl shrink-0 mt-0.5"
+                    icon="lucide:check"
+                    class="mt-0.5 shrink-0 text-sm"
+                    :class="plan.popular ? 'text-white/70' : 'text-vault'"
                   />
-                  <span class="text-slate-300">{{ feature }}</span>
+                  <span
+                    class="text-sm leading-relaxed"
+                    :class="
+                      plan.popular ? 'text-white/85' : 'text-on-surface-variant'
+                    "
+                    >{{ feature }}</span
+                  >
                 </li>
               </ul>
 
-              <Button
-                :label="plan.buttonText"
-                :class="[
-                  'w-full! py-4! rounded-xl! font-bold! transition-all',
+              <button
+                type="button"
+                class="mt-9 w-full rounded-full px-6 py-3.5 text-sm font-semibold transition"
+                :class="
                   plan.popular
-                    ? 'bg-indigo-500! text-white! border-none! hover:bg-indigo-600!'
-                    : 'bg-white/10! text-white! border-none! hover:bg-white/20!',
-                ]"
-                @click="plan.name === 'Free' ? navigateToRegister() : null"
-              />
-            </div>
+                    ? 'bg-white text-vault hover:bg-white/90'
+                    : plan.name === 'Free'
+                      ? 'bg-surface-low text-on-surface hover:bg-surface-high'
+                      : 'bg-linear-to-br from-vault to-vault-soft text-white hover:brightness-110'
+                "
+                @click="navigateToRegister"
+              >
+                {{ plan.buttonText }}
+              </button>
+            </article>
           </div>
+
+          <p class="mt-10 text-center text-xs text-on-surface-variant/70">
+            All plans include end-to-end encryption. Cancel anytime.
+          </p>
         </div>
       </section>
 
-      <!-- Call to Action -->
-      <section class="py-24 px-6 relative z-10 w-full">
-        <div
-          class="max-w-5xl mx-auto rounded-3xl bg-linear-to-br from-indigo-900 to-purple-900 p-12 md:p-20 text-center border border-indigo-500/30 shadow-2xl shadow-purple-900/50 relative overflow-hidden"
-        >
+      <!-- Invitation -->
+      <section class="pb-24 md:pb-32">
+        <div class="max-w-[1180px] mx-auto px-6 md:px-10">
           <div
-            class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"
-          ></div>
-          <h2 class="text-3xl md:text-5xl font-bold mb-6 relative z-10">
-            Ready to transform your communication?
-          </h2>
-          <p
-            class="text-indigo-200 mb-10 max-w-2xl mx-auto text-lg relative z-10"
+            class="relative overflow-hidden rounded-[2.25rem] bg-linear-to-br from-vault to-vault-soft px-8 md:px-20 py-16 md:py-24 text-center"
           >
-            Join thousands of teams already using Atelier to collaborate faster
-            and better.
-          </p>
-          <Button
-            label="Create your free account"
-            class="bg-white! text-indigo-900! border-none! font-bold! px-10! py-5! rounded-full! shadow-xl hover:bg-slate-100! transition-all hover:scale-105 text-lg relative z-10"
-            @click="navigateToRegister"
-          />
+            <div
+              class="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_120%_at_50%_0%,rgba(255,255,255,0.14),transparent_60%)]"
+            ></div>
+            <div class="relative">
+              <p
+                class="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/50"
+              >
+                An invitation
+              </p>
+              <h2
+                class="font-display mt-6 text-4xl md:text-6xl leading-[1.02] tracking-[-0.03em] font-extrabold text-white"
+              >
+                Begin your atelier.
+              </h2>
+              <p
+                class="mx-auto mt-6 max-w-xl text-[0.95rem] leading-relaxed text-white/70"
+              >
+                Join the teams and communities who chose a quieter, more
+                considered way to talk.
+              </p>
+              <button
+                type="button"
+                class="mt-10 rounded-full bg-white px-8 py-4 text-sm font-semibold text-vault transition hover:bg-white/90"
+                @click="navigateToRegister"
+              >
+                Create your free account
+              </button>
+              <p
+                class="mt-5 text-[11px] uppercase tracking-[0.18em] text-white/40"
+              >
+                No credit card required
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
       <!-- Footer -->
-      <footer
-        class="border-t border-white/10 bg-slate-950 pt-16 pb-8 px-6 relative z-10 w-full"
-      >
-        <div
-          class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12 mb-16"
-        >
-          <div class="col-span-1 md:col-span-1">
-            <div class="flex items-center gap-2 mb-6">
-              <div
-                class="w-8 h-8 rounded-lg bg-linear-to-br from-indigo-500 to-purple-600 flex items-center justify-center"
-              >
-                <Icon
-                  icon="lucide:message-square-dashed"
-                  class="text-white text-lg"
-                />
+      <footer class="bg-surface-low pt-20 pb-10">
+        <div class="max-w-[1180px] mx-auto px-6 md:px-10">
+          <div class="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <span
+                  class="grid h-9 w-9 place-items-center rounded-lg bg-linear-to-br from-vault to-vault-soft"
+                >
+                  <Icon
+                    icon="lucide:message-square-dashed"
+                    class="text-base text-white"
+                  />
+                </span>
+                <span
+                  class="font-display text-lg font-bold tracking-[-0.02em] text-on-surface"
+                  >Atelier</span
+                >
               </div>
-              <span class="text-xl font-bold tracking-tight">Atelier</span>
+              <p
+                class="mt-5 max-w-xs text-sm leading-relaxed text-on-surface-variant"
+              >
+                A considered space for conversation. Built for teams, studios,
+                and communities.
+              </p>
+              <div class="mt-6 flex gap-2.5">
+                <a
+                  v-for="social in socials"
+                  :key="social.label"
+                  href="#"
+                  :aria-label="social.label"
+                  class="grid h-10 w-10 place-items-center rounded-full bg-surface-lowest text-on-surface-variant transition-colors hover:text-vault"
+                >
+                  <Icon :icon="social.icon" class="text-base" />
+                </a>
+              </div>
             </div>
-            <p class="text-slate-400 text-sm leading-relaxed mb-6">
-              Building the future of team communication. Fast, secure, and
-              beautiful.
+
+            <div v-for="group in footerGroups" :key="group.title">
+              <h4
+                class="text-[11px] font-semibold uppercase tracking-[0.18em] text-on-surface-variant/60"
+              >
+                {{ group.title }}
+              </h4>
+              <ul class="mt-5 space-y-3">
+                <li v-for="link in group.links" :key="link.label">
+                  <a
+                    :href="link.target"
+                    class="text-sm text-on-surface-variant transition-colors hover:text-vault"
+                    @click.prevent="scrollTo(link.target)"
+                    >{{ link.label }}</a
+                  >
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div
+            class="mt-16 flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
+          >
+            <p class="text-xs text-on-surface-variant/70">
+              © 2026 Atelier, Inc. All rights reserved.
             </p>
-            <div class="flex gap-4">
-              <a
-                href="#"
-                class="text-slate-400 hover:text-white transition-colors"
-                ><Icon icon="lucide:twitter" class="text-xl"
-              /></a>
-              <a
-                href="#"
-                class="text-slate-400 hover:text-white transition-colors"
-                ><Icon icon="lucide:github" class="text-xl"
-              /></a>
-              <a
-                href="#"
-                class="text-slate-400 hover:text-white transition-colors"
-                ><Icon icon="lucide:linkedin" class="text-xl"
-              /></a>
+            <div
+              class="flex items-center gap-2 text-xs text-on-surface-variant/70"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              All systems operational
             </div>
-          </div>
-
-          <div>
-            <h4 class="font-bold mb-6">Product</h4>
-            <ul class="space-y-4 text-sm text-slate-400">
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Features</a
-                >
-              </li>
-              <li>
-                <a href="#pricing" class="hover:text-white transition-colors"
-                  >Pricing</a
-                >
-              </li>
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Download</a
-                >
-              </li>
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Changelog</a
-                >
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 class="font-bold mb-6">Company</h4>
-            <ul class="space-y-4 text-sm text-slate-400">
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >About Us</a
-                >
-              </li>
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Careers</a
-                >
-              </li>
-              <li>
-                <a href="#" class="hover:text-white transition-colors">Blog</a>
-              </li>
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Contact</a
-                >
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 class="font-bold mb-6">Legal</h4>
-            <ul class="space-y-4 text-sm text-slate-400">
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Privacy Policy</a
-                >
-              </li>
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Terms of Service</a
-                >
-              </li>
-              <li>
-                <a href="#" class="hover:text-white transition-colors"
-                  >Cookie Policy</a
-                >
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div
-          class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between pt-8 border-t border-white/10 text-slate-500 text-sm"
-        >
-          <p>&copy; 2026 Atelier, Inc. All rights reserved.</p>
-          <div class="flex gap-6 mt-4 md:mt-0">
-            <span>Status: All systems operational</span>
           </div>
         </div>
       </footer>
@@ -596,10 +777,9 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* Optional custom animations or scrollbar styling */
 .overflow-y-auto {
   scrollbar-width: thin;
-  scrollbar-color: rgba(99, 102, 241, 0.3) transparent;
+  scrollbar-color: rgba(0, 11, 96, 0.25) transparent;
 }
 .overflow-y-auto::-webkit-scrollbar {
   width: 6px;
@@ -608,7 +788,7 @@ onUnmounted(() => {
   background: transparent;
 }
 .overflow-y-auto::-webkit-scrollbar-thumb {
-  background-color: rgba(99, 102, 241, 0.3);
+  background-color: rgba(0, 11, 96, 0.25);
   border-radius: 20px;
 }
 </style>
