@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import {
+  historyPosition,
+  returnToOAuthStart,
+} from "@/services/oauth/oauthHistory";
+import {
   exchangeOAuthCode,
   oauthErrorFrom,
   oauthErrorMessage,
@@ -20,6 +24,9 @@ const errorMessage = ref("");
 
 let handled = false;
 
+// Read before clearCallbackParams() replaces the history state.
+const callbackPosition = historyPosition();
+
 /** Drop the one-time code (or tokens) from the address bar and history. */
 const clearCallbackParams = () => {
   window.history.replaceState({}, document.title, window.location.pathname);
@@ -32,8 +39,13 @@ const fail = (code: string | null, message?: string | null) => {
 
 const finishSignIn = async (token: string, refreshToken?: string) => {
   await auth.login(token, refreshToken);
-  websocket.connect();
-  await router.replace("/app/chats");
+
+  const openChats = () => {
+    websocket.connect();
+    return router.replace("/app/chats");
+  };
+  if (returnToOAuthStart(callbackPosition, openChats)) return;
+  await openChats();
 };
 
 onMounted(async () => {
