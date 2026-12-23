@@ -20,8 +20,8 @@ env:
   IMAGE_NAME: ghcr.io/${{ github.repository }}
   # These are public build-time values, never secrets. Override them with
   # repository variables when the API or frontend domain changes.
-  VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://madgo.my.id' }}
-  VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://madgo.my.id' }}
+  VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://chat.atelier.web.id' }}
+  VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN || 'https://chat.atelier.web.id' }}
 
 jobs:
   quality:
