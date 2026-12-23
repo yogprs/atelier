@@ -12,7 +12,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useWebSocketStore } from "@/stores/websocket";
 import { Icon } from "@iconify/vue";
 import { Button, ProgressSpinner } from "primevue";
-import { onMounted, ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
 const router = useRouter();
@@ -47,6 +47,16 @@ const finishSignIn = async (token: string, refreshToken?: string) => {
   if (returnToOAuthStart(callbackPosition, openChats)) return;
   await openChats();
 };
+
+// The Forward button can restore this page from memory while it still says
+// "Signing you in". Nothing is running anymore, so load it again.
+const reloadIfUnfinished = (event: PageTransitionEvent) => {
+  if (event.persisted && status.value === "processing") {
+    window.location.reload();
+  }
+};
+onMounted(() => window.addEventListener("pageshow", reloadIfUnfinished));
+onUnmounted(() => window.removeEventListener("pageshow", reloadIfUnfinished));
 
 onMounted(async () => {
   if (handled) return;
@@ -86,6 +96,12 @@ onMounted(async () => {
   }
 
   if (!code) {
+    // A callback that was already handled, opened again from the history.
+    await auth.init();
+    if (auth.isAuthenticated) {
+      await router.replace("/app/chats");
+      return;
+    }
     fail("missing_code");
     return;
   }
