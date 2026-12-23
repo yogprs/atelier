@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import router from "@/router";
 import { setSessionExpiredCallback } from "../lib/apiClient";
-import { refreshAccessToken } from "../services/auth/refreshService";
+import { refreshSession } from "../services/auth/refreshService";
 import {
   clearTokens,
   getAccessToken,
@@ -9,11 +9,22 @@ import {
   saveTokens,
 } from "../services/auth/tokenService";
 import type { AuthSession } from "../types/general";
-import { decodeJwtPayload, extractUserInfo } from "../utils/jwt";
+import { extractUserInfo, isTokenExpired } from "../utils/jwt";
+import { useRoomStore } from "./room";
+import { useWebSocketStore } from "./websocket";
 
 interface AuthState {
   session: AuthSession | null;
   loading: boolean;
+}
+
+/** Shared by every init() caller, so the session is restored only once. */
+let initPromise: Promise<void> | null = null;
+
+/** Drop everything that belongs to the current user besides the tokens. */
+function resetUserState(): void {
+  useWebSocketStore().disconnect();
+  useRoomStore().$reset();
 }
 
 export const useAuthStore = defineStore("auth", {
@@ -26,84 +37,35 @@ export const useAuthStore = defineStore("auth", {
     isAuthenticated: (state) => !!state.session,
 
     user: (state) => state.session?.user ?? null,
-
-    accessToken: (state) => state.session?.accessToken ?? null,
   },
 
   actions: {
     /**
      * Restore session from stored tokens on app startup.
      * If the access token is expired, attempts to refresh it.
+     * Navigation is left to the router guard.
      */
     async restoreSession(): Promise<void> {
       try {
-        let accessToken = getAccessToken();
-        const refreshToken = getRefreshToken();
+        const storedToken = getAccessToken();
 
-        if (!accessToken) {
-          console.log("🔓 No stored token — user needs to login");
-          this.session = null;
-          return;
-        }
-
-        // Check if the access token is expired
-        const claims = decodeJwtPayload(accessToken);
-        // const isExpired = claims?.exp && claims.exp * 1000 < Date.now();
-        const isExpired =
-          claims?.exp && claims.exp * 1000 < Date.now() + 30_000;
-
-        if (isExpired && refreshToken) {
-          console.log(
-            "🔄 Access token expired on startup — attempting refresh...",
-          );
-          const result = await refreshAccessToken(refreshToken);
-
-          if (result) {
-            saveTokens(result.accessToken, result.refreshToken);
-            accessToken = result.accessToken;
-            console.log("✅ Token refreshed on startup");
-          } else {
-            console.warn(
-              "❌ Token refresh failed on startup — clearing session",
-            );
-            clearTokens();
-            this.session = null;
-            router.push("/auth/login");
-            return;
-          }
-        } else if (isExpired && !refreshToken) {
-          console.warn(
-            "⚠️ Token expired and no refresh token — clearing session",
-          );
+        if (
+          getRefreshToken() &&
+          (!storedToken || isTokenExpired(storedToken, 30))
+        ) {
+          // When the server cannot be reached the tokens stay in storage, and
+          // requests made later will try to refresh again.
+          await refreshSession();
+        } else if (storedToken && isTokenExpired(storedToken)) {
           clearTokens();
-          this.session = null;
-          router.push("/auth/login");
-          return;
         }
 
-        const userInfo = extractUserInfo(accessToken);
-        if (!userInfo) {
-          console.warn("⚠️ Could not decode user info from token");
-          clearTokens();
-          this.session = null;
-          router.push("/auth/login");
-          return;
-        }
+        // Read again: a refresh or a login may have replaced the token.
+        const accessToken = getAccessToken();
+        const user = accessToken ? extractUserInfo(accessToken) : null;
+        if (accessToken && !user) clearTokens();
 
-        console.log(
-          "🔐 Session restored for:",
-          userInfo.username || userInfo.email,
-        );
-
-        this.session = {
-          accessToken,
-          refreshToken,
-          user: userInfo,
-        };
-      } catch (error) {
-        console.error("❌ Error restoring session:", error);
-        clearTokens();
-        this.session = null;
+        this.session = user ? { user } : null;
       } finally {
         this.loading = false;
       }
@@ -117,46 +79,41 @@ export const useAuthStore = defineStore("auth", {
      * @param refreshToken - The refresh token from the backend (field: "refresh_token")
      */
     async login(accessToken: string, refreshToken?: string): Promise<void> {
-      // Save to storage
-      saveTokens(accessToken, refreshToken);
-
-      // Decode user info from JWT
-      const userInfo = extractUserInfo(accessToken);
-      if (!userInfo) {
+      const user = extractUserInfo(accessToken);
+      if (!user) {
         throw new Error("Could not decode user info from token");
       }
 
-      console.log("🔐 Logged in as:", userInfo.username || userInfo.email);
-      this.session = {
-        accessToken,
-        refreshToken: refreshToken || null,
-        user: userInfo,
-      };
+      // OAuth can finish while another user is still signed in on this tab.
+      resetUserState();
+      clearTokens();
+      saveTokens(accessToken, refreshToken);
+      this.session = { user };
     },
 
     /**
-     * Clear all tokens and reset session.
+     * Clear all tokens and user state. Also used when the session expires.
+     *
+     * POST /users/logout is not called on purpose: without an fcm_token the
+     * backend disables push on all of the user's devices, phones included.
      */
     async logout(): Promise<void> {
+      resetUserState();
       clearTokens();
       this.session = null;
-      console.log("🔓 Logged out");
-      router.push("/auth/login");
+      await router.push("/auth/login");
     },
 
     /**
-     * Initialize the auth store.
-     * Restores session and registers the session-expired callback
-     * so the apiClient can force a logout on 401 refresh failure.
+     * Restore the session and let apiClient force a logout when the server
+     * rejects the refresh token. Repeated calls share the first run.
      */
-    async init(): Promise<void> {
-      // Register session expired handler
-      setSessionExpiredCallback(async () => {
-        console.warn("🔒 Session expired — forcing logout");
-        await this.logout();
-      });
-
-      await this.restoreSession();
+    init(): Promise<void> {
+      initPromise ??= (() => {
+        setSessionExpiredCallback(() => void this.logout());
+        return this.restoreSession();
+      })();
+      return initPromise;
     },
   },
 });

@@ -17,7 +17,9 @@ export function decodeJwtPayload(token: string): Record<string, any> | null {
     const payload = parts[1];
     const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-    const decoded = atob(padded);
+    // atob returns one character per byte; names can hold multi-byte UTF-8.
+    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    const decoded = new TextDecoder().decode(bytes);
     return JSON.parse(decoded);
   } catch (error) {
     console.error('❌ Failed to decode JWT:', error);
@@ -53,11 +55,11 @@ export function extractUserInfo(token: string): UserInfo | null {
 }
 
 /**
- * Check if a JWT token is expired.
+ * Check if a JWT token is expired, or will be within `leewaySeconds`.
  * Returns true if the token is expired or cannot be decoded.
  */
-export function isTokenExpired(token: string): boolean {
+export function isTokenExpired(token: string, leewaySeconds = 0): boolean {
   const claims = decodeJwtPayload(token);
   if (!claims?.exp) return true;
-  return claims.exp * 1000 < Date.now();
+  return claims.exp * 1000 < Date.now() + leewaySeconds * 1000;
 }

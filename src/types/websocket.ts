@@ -32,5 +32,7 @@ export interface WebSocketState {
   lastMessage: BroadcastMessage | null;
   triggerUpdate: number;
   isConnected: boolean;
+  /** Increases each time a dropped connection is open again. */
+  reconnectCount: number;
   socket: WebSocket | null;
 }

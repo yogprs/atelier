@@ -402,6 +402,55 @@ const fetchMessage = async (additionalParams?: string, isLoadMore = false) => {
   }
 };
 
+/**
+ * Merge the newest page into the open room after a reconnect. Unlike
+ * fetchMessage this keeps loaded history and the scroll position.
+ */
+const syncMessages = async () => {
+  const room = roomId.value;
+  if (!room) return;
+
+  try {
+    const response = await apiClient.get<ApiResponse<RoomMessage>>(
+      `/message/${room}?limit=${pageLimit.value}`,
+    );
+    if (roomId.value !== room) return;
+
+    const latest = [...(response.data?.messages ?? [])].reverse();
+    const latestIds = new Set(latest.map((m) => m.id));
+    const current = messages.value ?? [];
+    const isTemp = (m: Message) => m.id.startsWith("temp-");
+
+    // Local bubbles that the server has not stored.
+    const unsaved = current.filter(
+      (m) =>
+        isTemp(m) &&
+        !latest.some(
+          (l) => l.sender_id === m.sender_id && l.content === m.content,
+        ),
+    );
+
+    let history: Message[] = [];
+    if (current.some((m) => latestIds.has(m.id))) {
+      history = current.filter((m) => !isTemp(m) && !latestIds.has(m.id));
+    } else {
+      // More than a page was missed, so older pages are loaded from here again.
+      nextCursor.value = response.data?.next_cursor;
+      hasMore.value = response.data?.has_more ?? false;
+    }
+
+    const el = scrollMessage.value;
+    const wasAtBottom =
+      !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+
+    messages.value = [...history, ...latest, ...unsaved];
+
+    if (wasAtBottom) scrollToDown();
+  } catch (error) {
+    console.error(error);
+  }
+};
+
 const fetchRoomDirect = async (userId: string) => {
   try {
     const response = await apiClient.get<ApiResponse<CheckDirect>>(
@@ -634,6 +683,11 @@ watch(
   {
     immediate: true,
   },
+);
+
+watch(
+  () => websocket.reconnectCount,
+  () => syncMessages(),
 );
 
 onMounted(() => {

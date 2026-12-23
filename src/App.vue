@@ -13,7 +13,7 @@ gsap.ticker.lagSmoothing(0);
 onMounted(async () => {
   await auth.init();
 
-  if (auth.accessToken) {
+  if (auth.isAuthenticated) {
     websocket.connect();
   }
 });

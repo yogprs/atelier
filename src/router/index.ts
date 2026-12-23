@@ -3,6 +3,7 @@ import {
   createWebHistory,
   type RouteRecordRaw,
 } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
 
 const routes: Readonly<RouteRecordRaw[]> = [
   {
@@ -30,11 +31,13 @@ const routes: Readonly<RouteRecordRaw[]> = [
       {
         path: "login",
         name: "loginView",
+        meta: { guestOnly: true },
         component: () => import("@/views/auth/LoginView.vue"),
       },
       {
         path: "register",
         name: "registerView",
+        meta: { guestOnly: true },
         component: () => import("@/views/auth/RegisterView.vue"),
       },
     ],
@@ -42,6 +45,7 @@ const routes: Readonly<RouteRecordRaw[]> = [
   {
     path: "/app",
     name: "appLayout",
+    meta: { requiresAuth: true },
     component: () => import("@/layouts/AppLayout.vue"),
     children: [
       {
@@ -56,6 +60,22 @@ const routes: Readonly<RouteRecordRaw[]> = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+// The landing page and /auth/callback have no meta, so they never wait for the
+// session and never redirect. The callback has to stay to show OAuth errors.
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth && !to.meta.guestOnly) return;
+
+  const auth = useAuthStore();
+  await auth.init();
+
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    return { name: "loginView", replace: true };
+  }
+  if (to.meta.guestOnly && auth.isAuthenticated) {
+    return { name: "chatsView", replace: true };
+  }
 });
 
 export default router;
