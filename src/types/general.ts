@@ -9,11 +9,10 @@ export interface UserInfo {
 }
 
 /**
- * Represents an authenticated session with tokens and user data.
+ * The signed-in user. Tokens are not kept here: they change on refresh, so
+ * always read them from tokenService.
  */
 export interface AuthSession {
-  accessToken: string;
-  refreshToken: string | null;
   user: UserInfo;
 }
 

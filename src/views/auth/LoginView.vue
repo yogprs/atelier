@@ -15,7 +15,7 @@ import { reactive, ref } from "vue";
 import { zodResolver } from "@primevue/forms/resolvers/zod";
 import z from "zod";
 import { Icon } from "@iconify/vue";
-import { startOAuth } from "@/services/oauth/oauthService";
+import { useOAuthRedirect } from "@/composables/useOAuthRedirect";
 import apiClient, { ApiError } from "@/lib/apiClient";
 import type { BodyLogin, LoginResponse } from "@/types/auth";
 import { useAuthStore } from "@/stores/auth";
@@ -26,6 +26,9 @@ const toast = useToast();
 const auth = useAuthStore();
 const router = useRouter();
 const websocket = useWebSocketStore();
+const { redirectingTo, redirectTo } = useOAuthRedirect();
+
+const submitting = ref(false);
 
 const initialValues = reactive({
   email: "",
@@ -42,19 +45,9 @@ const resolver = ref(
         .min(1, {
           message: "Email is required.",
         }),
-      password: z
-        .string()
-        .min(8, { message: "Minimum 8 characters." })
-        .max(30, { message: "Maximum 30 characters." }),
-      // .refine((value) => /[a-z]/.test(value), {
-      //   message: "Must have a lowercase letter.",
-      // })
-      // .refine((value) => /[A-Z]/.test(value), {
-      //   message: "Must have an uppercase letter.",
-      // })
-      // .refine((value) => /d/.test(value), {
-      //   message: "Must have a number.",
-      // }),
+      // Length rules belong to registration. Accounts made in the mobile app
+      // can have longer passwords.
+      password: z.string().min(1, { message: "Password is required." }),
     }),
   ),
 );
@@ -73,11 +66,12 @@ const resolver = ref(
 // };
 
 const onFormSubmit = async ({ valid, values }: FormSubmitEvent) => {
-  if (!valid) return;
+  if (!valid || submitting.value || redirectingTo.value) return;
   await handleLogin(values as BodyLogin);
 };
 
 const handleLogin = async (values: BodyLogin) => {
+  submitting.value = true;
   try {
     const response = await apiClient.post<LoginResponse>(
       "/users/login",
@@ -94,6 +88,8 @@ const handleLogin = async (values: BodyLogin) => {
       return;
     }
 
+    await auth.login(response.token, response.refresh_token);
+
     toast.add({
       severity: "success",
       summary: "Login is successfully",
@@ -101,18 +97,20 @@ const handleLogin = async (values: BodyLogin) => {
       life: 3000,
     });
 
-    await auth.login(response.token, response.refresh_token);
-
     websocket.connect();
 
-    router.replace("/app/chats");
+    await router.replace("/app/chats");
   } catch (e: unknown) {
     console.error(e);
 
     let summary = "Login gagal. Coba lagi.";
     if (e instanceof ApiError) {
       if (e.status === 401) {
-        summary = "Email atau password salah.";
+        // One message for unknown email and wrong password, so this form does
+        // not reveal which emails are registered.
+        summary = /proses login/i.test(e.message)
+          ? "Login sedang diproses. Tunggu sebentar lalu coba lagi."
+          : "Email atau password salah.";
       } else if (e.status === 429) {
         const retryAfter = (e.body as { retry_after?: number } | null)
           ?.retry_after;
@@ -131,15 +129,9 @@ const handleLogin = async (values: BodyLogin) => {
       summary,
       life: 3000,
     });
+  } finally {
+    submitting.value = false;
   }
-};
-
-const loginGithub = (): void => {
-  startOAuth("github");
-};
-
-const loginGoogle = (): void => {
-  startOAuth("google");
 };
 </script>
 
@@ -208,17 +200,9 @@ const loginGoogle = (): void => {
                   >
                 </div>
                 <div class="flex flex-col gap-1">
-                  <div class="flex justify-between">
-                    <label class="text-black font-medium text-sm" for="password"
-                      >Password</label
-                    >
-                    <Button
-                      label="Forgot Password?"
-                      variant="text"
-                      class="p-0! active:bg-transparent! text-sm! font-medium!"
-                      size="small"
-                    />
-                  </div>
+                  <label class="text-black font-medium text-sm" for="password"
+                    >Password</label
+                  >
                   <InputGroup>
                     <InputGroupAddon
                       :pt="{
@@ -261,6 +245,8 @@ const loginGoogle = (): void => {
                   type="submit"
                   severity="secondary"
                   label="Login to Atelier"
+                  :loading="submitting"
+                  :disabled="submitting || !!redirectingTo"
                   class="rounded-lg!"
                 />
                 <div class="flex justify-center items-center mt-1">
@@ -293,8 +279,10 @@ const loginGoogle = (): void => {
             </Divider>
 
             <Button
-              @click="loginGoogle"
+              @click="redirectTo('google')"
               label="Sign in with Google"
+              :loading="redirectingTo === 'google'"
+              :disabled="submitting || !!redirectingTo"
               variant="outlined"
               severity="contrast"
               :pt="{
@@ -309,8 +297,10 @@ const loginGoogle = (): void => {
             </Button>
 
             <Button
-              @click="loginGithub"
+              @click="redirectTo('github')"
               label="Sign in with Github"
+              :loading="redirectingTo === 'github'"
+              :disabled="submitting || !!redirectingTo"
               variant="outlined"
               severity="contrast"
               :pt="{

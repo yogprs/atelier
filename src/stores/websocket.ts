@@ -1,5 +1,9 @@
 import { defineStore } from "pinia";
+import { markRaw } from "vue";
 import { appConfig } from "@/config";
+import { refreshSession } from "@/services/auth/refreshService";
+import { getAccessToken } from "@/services/auth/tokenService";
+import { isTokenExpired } from "@/utils/jwt";
 import { useAuthStore } from "./auth";
 import type {
   BroadcastMessage,
@@ -12,6 +16,15 @@ const WS_BASE_URL = appConfig.API_ORIGIN.replace(/^https:/, "wss:").replace(
   "ws:",
 );
 
+const MAX_RETRY_DELAY = 30_000;
+/** A connection has to live this long before the retry delay starts over. */
+const STABLE_AFTER = 10_000;
+
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retries = 0;
+/** Changes on every connect() and disconnect(), so older attempts can stop. */
+let attemptId = 0;
+
 export const useWebSocketStore = defineStore("websocket", {
   state: (): WebSocketState => ({
     socket: null,
@@ -20,14 +33,11 @@ export const useWebSocketStore = defineStore("websocket", {
     triggerUpdate: 0,
 
     isConnected: false,
+    reconnectCount: 0,
   }),
 
   actions: {
-    connect() {
-      const auth = useAuthStore();
-
-      if (!auth.accessToken) return;
-
+    async connect(): Promise<void> {
       if (
         this.socket &&
         (this.socket.readyState === WebSocket.OPEN ||
@@ -36,15 +46,43 @@ export const useWebSocketStore = defineStore("websocket", {
         return;
       }
 
-      this.socket = new WebSocket(
-        `${WS_BASE_URL}/ws?token=${auth.accessToken}`,
-      );
+      clearTimeout(retryTimer);
+      const attempt = ++attemptId;
 
-      this.socket.onopen = () => {
+      let token = getAccessToken();
+      if (!token) return;
+
+      // A failed handshake does not tell the browser it was a 401, so an
+      // expired token has to be replaced before connecting.
+      if (isTokenExpired(token, 30)) {
+        const result = await refreshSession();
+        if (attempt !== attemptId) return;
+
+        if (result.status === "rejected") {
+          await useAuthStore().logout();
+          return;
+        }
+        if (result.status === "unavailable") {
+          this.scheduleReconnect();
+          return;
+        }
+        token = result.accessToken;
+      }
+
+      const socket = markRaw(new WebSocket(`${WS_BASE_URL}/ws?token=${token}`));
+      this.socket = socket;
+      let openedAt = 0;
+
+      socket.onopen = () => {
+        if (this.socket !== socket) return;
+        openedAt = Date.now();
         this.isConnected = true;
+        // Messages sent while offline are not replayed; views reload on this.
+        if (retries > 0) this.reconnectCount++;
       };
 
-      this.socket.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
         const parsed = JSON.parse(event.data) as WsIncomingMessage;
 
         const msg: BroadcastMessage = {
@@ -60,26 +98,43 @@ export const useWebSocketStore = defineStore("websocket", {
           attachments: parsed?.attachments || [],
         };
 
-        console.log("-> Parsed: ", parsed);
-        // this.lastMessage = JSON.parse(event.data);
         this.lastMessage = msg;
         this.triggerUpdate++;
       };
 
-      this.socket.onclose = () => {
+      // Errors are always followed by close, which handles the retry. The event
+      // is not logged because it carries the socket URL, including the token.
+      socket.onclose = () => {
+        // A replaced socket that finishes closing must not touch the new one.
+        if (this.socket !== socket) return;
         this.isConnected = false;
         this.socket = null;
-      };
-
-      this.socket.onerror = (err) => {
-        console.error(err);
+        if (openedAt && Date.now() - openedAt > STABLE_AFTER) retries = 0;
+        this.scheduleReconnect();
       };
     },
 
+    /** Retry after 1, 2, 4, ... up to 30 seconds, plus up to 50% jitter. */
+    scheduleReconnect() {
+      const delay = Math.min(1000 * 2 ** retries, MAX_RETRY_DELAY);
+      retries++;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(
+        () => void this.connect(),
+        delay * (1 + Math.random() / 2),
+      );
+    },
+
     disconnect() {
-      this.socket?.close();
+      attemptId++;
+      clearTimeout(retryTimer);
+      retries = 0;
+
+      const socket = this.socket;
       this.socket = null;
       this.isConnected = false;
+      this.lastMessage = null;
+      socket?.close();
     },
 
     send(data: Omit<BroadcastMessage, "timestamp">) {

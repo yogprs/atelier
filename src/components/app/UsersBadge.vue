@@ -62,7 +62,6 @@ watch(
 </script>
 
 <template>
-  {{ console.log(users) }}
   <div
     ref="scrollMembers"
     class="w-full scroll-user overflow-x-hidden overflow-y-auto py-2"

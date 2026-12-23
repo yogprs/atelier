@@ -1,11 +1,6 @@
 import { appConfig } from "@/config";
-import { refreshAccessToken } from "../services/auth/refreshService";
-import {
-  clearTokens,
-  getAccessToken,
-  getRefreshToken,
-  saveTokens,
-} from "../services/auth/tokenService";
+import { refreshSession } from "../services/auth/refreshService";
+import { getAccessToken } from "../services/auth/tokenService";
 
 /**
  * Base URL for the API.
@@ -14,23 +9,8 @@ import {
 const API_BASE_URL = appConfig.API_URL;
 
 /**
- * Track whether a token refresh is currently in progress.
- * This prevents multiple concurrent refresh requests.
- */
-let isRefreshing = false;
-
-/**
- * Queue of requests waiting for the token refresh to complete.
- * Each entry is a pair of resolve/reject callbacks.
- */
-let refreshQueue: Array<{
-  resolve: (token: string) => void;
-  reject: (error: Error) => void;
-}> = [];
-
-/**
  * Optional callback invoked when both tokens are invalid
- * (refresh fails). The auth store can register this to
+ * (the server rejected the refresh token). The auth store can register this to
  * force a logout / redirect to login.
  */
 let onSessionExpired: (() => void) | null = null;
@@ -41,20 +21,6 @@ let onSessionExpired: (() => void) | null = null;
  */
 export function setSessionExpiredCallback(callback: () => void): void {
   onSessionExpired = callback;
-}
-
-/**
- * Process all queued requests after a refresh attempt.
- */
-function processRefreshQueue(token: string | null, error: Error | null): void {
-  for (const entry of refreshQueue) {
-    if (error) {
-      entry.reject(error);
-    } else if (token) {
-      entry.resolve(token);
-    }
-  }
-  refreshQueue = [];
 }
 
 /**
@@ -92,8 +58,8 @@ export interface RequestConfig extends Omit<RequestInit, "body"> {
  * Features:
  * - Automatically attaches Bearer token from storage
  * - On 401, attempts to refresh the access token
- * - Queues concurrent requests during refresh
- * - Triggers session expired callback if refresh fails
+ * - Shares one refresh between concurrent requests
+ * - Triggers session expired callback if the refresh token is rejected
  * - Parses JSON responses automatically
  */
 async function request<T = any>(
@@ -161,19 +127,19 @@ async function request<T = any>(
 
   // Handle 401 — attempt token refresh
   if (response.status === 401 && !skipAuth) {
-    const newToken = await handleTokenRefresh();
+    const refresh = await refreshSession();
 
-    if (newToken) {
+    if (refresh.status === "ok") {
       // Retry the original request with the new token
-      headers.set("Authorization", `Bearer ${newToken}`);
+      headers.set("Authorization", `Bearer ${refresh.accessToken}`);
       finalOptions.headers = headers;
       response = await fetch(url, finalOptions);
-    } else {
-      // Refresh failed — session expired
-      if (onSessionExpired) {
-        onSessionExpired();
-      }
+    } else if (refresh.status === "rejected") {
+      onSessionExpired?.();
       throw new ApiError("Session expired. Please login again.", 401);
+    } else {
+      // Offline or server trouble: fail this request, keep the session.
+      throw new ApiError("Could not reach the server. Please try again.", 503);
     }
   }
 
@@ -199,60 +165,6 @@ async function request<T = any>(
 
   // Parse JSON response
   return response.json() as Promise<T>;
-}
-
-/**
- * Handle the token refresh flow.
- * If a refresh is already in progress, queue this request.
- * Otherwise, initiate a new refresh.
- */
-async function handleTokenRefresh(): Promise<string | null> {
-  const storedRefreshToken = getRefreshToken();
-
-  if (!storedRefreshToken) {
-    console.warn("⚠️ No refresh token available — cannot refresh");
-    return null;
-  }
-
-  // If a refresh is already in progress, wait for it
-  if (isRefreshing) {
-    return new Promise<string>((resolve, reject) => {
-      refreshQueue.push({ resolve, reject });
-    });
-  }
-
-  isRefreshing = true;
-
-  try {
-    const result = await refreshAccessToken(storedRefreshToken);
-
-    if (result) {
-      // Save new tokens
-      saveTokens(result.accessToken, result.refreshToken);
-      console.log("✅ Token refreshed successfully");
-
-      // Resolve all queued requests with the new token
-      processRefreshQueue(result.accessToken, null);
-
-      return result.accessToken;
-    } else {
-      // Refresh failed
-      console.warn("❌ Token refresh failed — clearing tokens");
-      clearTokens();
-      processRefreshQueue(null, new Error("Token refresh failed"));
-      return null;
-    }
-  } catch (error) {
-    console.error("❌ Error during token refresh:", error);
-    clearTokens();
-    processRefreshQueue(
-      null,
-      error instanceof Error ? error : new Error("Token refresh failed"),
-    );
-    return null;
-  } finally {
-    isRefreshing = false;
-  }
 }
 
 // ─── Convenience Methods ────────────────────────────────────────────────

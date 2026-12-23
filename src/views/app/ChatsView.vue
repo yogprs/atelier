@@ -252,6 +252,11 @@ watch(
 );
 
 watch(
+  () => websocket.reconnectCount,
+  () => getRooms(),
+);
+
+watch(
   () => roomStore.isUpdated,
   () => {
     if (!roomStore.isUpdated) return;

@@ -15,13 +15,16 @@ import { reactive, ref } from "vue";
 import { zodResolver } from "@primevue/forms/resolvers/zod";
 import z from "zod";
 import { Icon } from "@iconify/vue";
-import { startOAuth } from "@/services/oauth/oauthService";
+import { useOAuthRedirect } from "@/composables/useOAuthRedirect";
 import apiClient, { ApiError } from "@/lib/apiClient";
 import type { BodyRegister, RegisterResponse } from "@/types/auth";
 import { useRouter } from "vue-router";
 
 const toast = useToast();
 const router = useRouter();
+const { redirectingTo, redirectTo } = useOAuthRedirect();
+
+const submitting = ref(false);
 
 const initialValues = reactive({
   username: "",
@@ -52,11 +55,12 @@ const resolver = ref(
 );
 
 const onFormSubmit = async ({ valid, values }: FormSubmitEvent) => {
-  if (!valid) return;
+  if (!valid || submitting.value || redirectingTo.value) return;
   await handleRegister(values as BodyRegister);
 };
 
 const handleRegister = async (values: BodyRegister) => {
+  submitting.value = true;
   try {
     await apiClient.post<RegisterResponse>("/users/register", values, {
       skipAuth: true,
@@ -69,17 +73,23 @@ const handleRegister = async (values: BodyRegister) => {
       life: 3000,
     });
 
-    router.replace("/auth/login");
+    await router.replace("/auth/login");
   } catch (e: unknown) {
-    console.error(e);
-
     let summary = "Registrasi gagal. Coba lagi.";
     if (e instanceof ApiError) {
-      if (
-        e.status === 500 &&
-        /already registered/i.test(e.message)
-      ) {
+      // The backend answers these with 500 and no error code, so the text is
+      // the only way to tell them apart.
+      const provider = /already registered with (google|github)/i.exec(
+        e.message,
+      )?.[1];
+
+      if (provider) {
+        const name = provider.toLowerCase() === "google" ? "Google" : "GitHub";
+        summary = `Email ini terdaftar lewat ${name}. Silakan masuk dengan ${name}.`;
+      } else if (/already registered/i.test(e.message)) {
         summary = "Email sudah terdaftar. Silakan login.";
+      } else if (/failed to create user/i.test(e.message)) {
+        summary = "Akun gagal dibuat. Coba username lain.";
       } else if (e.status === 429) {
         const retryAfter = (e.body as { retry_after?: number } | null)
           ?.retry_after;
@@ -98,15 +108,9 @@ const handleRegister = async (values: BodyRegister) => {
       summary,
       life: 3000,
     });
+  } finally {
+    submitting.value = false;
   }
-};
-
-const loginGithub = (): void => {
-  startOAuth("github");
-};
-
-const loginGoogle = (): void => {
-  startOAuth("google");
 };
 </script>
 
@@ -257,6 +261,8 @@ const loginGoogle = (): void => {
                   type="submit"
                   severity="secondary"
                   label="Sign Up"
+                  :loading="submitting"
+                  :disabled="submitting || !!redirectingTo"
                   class="rounded-lg!"
                 />
                 <div class="flex justify-center items-center mt-1">
@@ -291,8 +297,10 @@ const loginGoogle = (): void => {
             </Divider>
 
             <Button
-              @click="loginGoogle"
+              @click="redirectTo('google')"
               label="Sign up with Google"
+              :loading="redirectingTo === 'google'"
+              :disabled="submitting || !!redirectingTo"
               variant="outlined"
               severity="contrast"
               :pt="{
@@ -307,8 +315,10 @@ const loginGoogle = (): void => {
             </Button>
 
             <Button
-              @click="loginGithub"
+              @click="redirectTo('github')"
               label="Sign up with Github"
+              :loading="redirectingTo === 'github'"
+              :disabled="submitting || !!redirectingTo"
               variant="outlined"
               severity="contrast"
               :pt="{
