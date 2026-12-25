@@ -1,13 +1,18 @@
 import apiClient, { ApiError } from "@/lib/apiClient";
-import type { Message } from "@/types/chatMessage";
+import type { Message, MessageType } from "@/types/chatMessage";
 import type { ApiResponse } from "@/types/general";
-import type { DirectRoomMeta } from "@/types/direct";
+import type { CheckDirect, DirectRoomMeta } from "@/types/direct";
+import type { UploadBatch } from "@/types/upload";
+import { sendAttachments } from "@/services/upload/uploadService";
 import { defineStore } from "pinia";
 import { useRoomStore } from "./room";
 
 const SEND_TIMEOUT_MS = 20_000;
 
-/** A text message that the server has not confirmed yet. */
+export const NEW_CHAT_NEEDS_TEXT =
+  "A new chat starts with a text. Add a message to your files.";
+
+/** A message that the server has not confirmed yet. */
 export interface OutboxMessage extends Message {
   /** Also sent to the server, so a retry never stores the message twice. */
   client_message_id: string;
@@ -18,12 +23,23 @@ export interface OutboxMessage extends Message {
   status: "sending" | "failed";
   /** Failed for a reason that can pass, such as a lost connection. */
   retryable: boolean;
+  /** Files to upload. Empty for a text message. */
+  files: File[];
+  /** Upload progress, so a retry continues where it stopped. */
+  batch: UploadBatch | null;
+}
+
+export interface DeliveredMessage {
+  conversation: string;
+  message: Message;
+  /** Names of files that the server refused. The message has the others. */
+  rejected: string[];
 }
 
 interface OutboxState {
   items: OutboxMessage[];
   /** Stored messages, waiting for the open chat to show them. */
-  delivered: { conversation: string; message: Message }[];
+  delivered: DeliveredMessage[];
   /** Text typed but not sent, by conversation. */
   drafts: Record<string, string>;
 }
@@ -38,7 +54,7 @@ const isTemporary = (error: unknown): boolean =>
   error.status === 429;
 
 /**
- * Sends text messages independently of the open chat. Every message carries its
+ * Sends messages independently of the open chat. Every message carries its
  * own recipient, so switching chats cannot redirect it, and it stays here as
  * failed until the server has stored it.
  */
@@ -53,8 +69,10 @@ export const useOutboxStore = defineStore("outbox", {
       senderId: string;
       senderName: string;
       content: string;
+      files?: File[];
     }) {
       const id = crypto.randomUUID();
+      const files = message.files ?? [];
       this.items.push({
         id,
         client_message_id: id,
@@ -64,7 +82,10 @@ export const useOutboxStore = defineStore("outbox", {
         sender_id: message.senderId,
         sender_name: message.senderName,
         content: message.content,
-        message_type: "text",
+        message_type: messageType(files),
+        attachments: files.map((file) => URL.createObjectURL(file)),
+        files,
+        batch: null,
         timestamp: new Date().toISOString(),
         status: "sending",
         retryable: false,
@@ -76,7 +97,25 @@ export const useOutboxStore = defineStore("outbox", {
       const item = this.items.find((i) => i.id === id);
       if (item?.status !== "failed") return;
       item.status = "sending";
+      item.error = undefined;
       this.enqueue(id, item.conversation);
+    },
+
+    /** Give up on a message that failed. */
+    discard(id: string) {
+      const item = this.items.find((i) => i.id === id);
+      if (item?.status === "failed") this.remove(item);
+    },
+
+    remove(item: OutboxMessage) {
+      item.attachments?.forEach((url) => URL.revokeObjectURL(url));
+      this.items = this.items.filter((i) => i.id !== item.id);
+    },
+
+    /** Forget everything, when the user logs out. */
+    clear() {
+      this.items.forEach((item) => this.remove(item));
+      this.$reset();
     },
 
     /** Call when the connection is back. */
@@ -84,7 +123,7 @@ export const useOutboxStore = defineStore("outbox", {
       for (const item of this.items) if (item.retryable) this.retry(item.id);
     },
 
-    takeDelivered(conversation: string): Message[] {
+    takeDelivered(conversation: string): DeliveredMessage[] {
       const taken = this.delivered.filter(
         (d) => d.conversation === conversation,
       );
@@ -93,7 +132,7 @@ export const useOutboxStore = defineStore("outbox", {
           (d) => d.conversation !== conversation,
         );
       }
-      return taken.map((d) => d.message);
+      return taken;
     },
 
     setDraft(conversation: string, text: string) {
@@ -116,32 +155,87 @@ export const useOutboxStore = defineStore("outbox", {
       if (!item) return;
 
       try {
-        let message: Message | null = null;
+        let sent: Omit<DeliveredMessage, "conversation"> | null = null;
 
         if (!item.room_id) {
-          const first = await startDirectRoom(item);
+          const first = await openDirectRoom(item);
           if (!find()) return;
-          item.room_id = first.roomId;
-          message = first.message;
-        }
-        message ??= await postMessage(item);
-        if (!find()) return;
+          for (const other of this.items) {
+            if (other.conversation === item.conversation) {
+              other.room_id = first.roomId;
+            }
+          }
+          if (first.message) sent = { message: first.message, rejected: [] };
 
-        const { conversation, room_id } = item;
-        this.items = this.items.filter((i) => i.id !== id);
-        for (const other of this.items) {
-          if (other.conversation === conversation) other.room_id = room_id;
+          if (sent && item.files.length > 0) {
+            // The caption was needed to open the chat. The files follow it.
+            this.confirmDelivery(item, sent);
+            item.content = "";
+            sent = null;
+          }
         }
-        this.delivered.push({ conversation, message });
-        useRoomStore().setUpdated(true, "message");
+
+        if (!sent && item.files.length > 0) {
+          sent = await sendAttachments({
+            roomId: item.room_id,
+            content: item.content,
+            files: item.files,
+            batch: item.batch,
+            setBatch: (batch) => {
+              item.batch = batch;
+              return item.batch;
+            },
+            isCancelled: () => !find(),
+          });
+        } else if (!sent) {
+          sent = { message: await postMessage(item), rejected: [] };
+        }
+        if (!sent || !find()) return;
+
+        this.remove(item);
+        this.confirmDelivery(item, sent);
       } catch (error) {
         console.error(error);
         item.status = "failed";
         item.retryable = isTemporary(error);
+        if (item.files.length > 0 && !item.retryable) {
+          item.error = (error as ApiError).message;
+        }
       }
+    },
+
+    confirmDelivery(
+      { conversation }: OutboxMessage,
+      sent: Omit<DeliveredMessage, "conversation">,
+    ) {
+      this.delivered.push({ conversation, ...sent });
+      useRoomStore().setUpdated(true, "message");
     },
   },
 });
+
+function messageType(files: File[]): MessageType {
+  if (files.length === 0) return "text";
+  const images = files.filter((file) => file.type.startsWith("image/"));
+  if (images.length === files.length) return "image";
+  return images.length === 0 ? "file" : "mixed";
+}
+
+/** Find or create the room of a direct chat that has none on this side. */
+async function openDirectRoom(
+  item: OutboxMessage,
+): Promise<{ roomId: string; message: Message | null }> {
+  if (item.files.length > 0) {
+    const response = await apiClient.get<ApiResponse<CheckDirect>>(
+      `/room/direct/${item.target_user_id}`,
+      { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
+    );
+    if (response.data?.id) return { roomId: response.data.id, message: null };
+    // The server only creates a room together with a text.
+    if (!item.content) throw new ApiError(NEW_CHAT_NEEDS_TEXT, 400);
+  }
+  return startDirectRoom(item);
+}
 
 /**
  * Create the room together with its first message. When the other person was

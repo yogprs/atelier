@@ -10,7 +10,12 @@ import { useOutboxStore } from "@/stores/outbox";
 import { useRoomStore } from "@/stores/room";
 import { useWebSocketStore } from "@/stores/websocket";
 import type { ApiResponse } from "@/types/general";
-import type { ApiRoom, RoomMember, RoomType } from "@/types/room";
+import type {
+  ApiRoom,
+  LastMessage,
+  RoomMember,
+  RoomType,
+} from "@/types/room";
 import type { User } from "@/types/user";
 import { formatDate } from "@/utils/dateFormat";
 import { toTitleCase } from "@/utils/stringFormat";
@@ -49,6 +54,15 @@ const getLastMessageUser = (id: string, username: string) => {
   if (!username && !id) return "";
   const isSession = auth.session?.user?.user_id === id;
   return `${isSession ? "You" : username}:`;
+};
+
+/** Same texts as the server, because live messages come without them. */
+const getLastMessageText = (message?: LastMessage | null) => {
+  if (message?.message_type === "image") return "Sent Photo";
+  if (message?.content) return message.content;
+  if (message?.message_type === "file") return "Sent File";
+  if (message?.message_type === "mixed") return "Sent Files";
+  return "";
 };
 
 // const handleKeyDown = (event: KeyboardEvent): void => {
@@ -212,6 +226,7 @@ watch(
       "text",
       "image",
       "file",
+      "mixed",
       "message",
       "message_group",
     ].includes(msg.type);
@@ -395,7 +410,7 @@ watch(
                           )
                         }}
                       </span>
-                      {{ room?.last_message?.content }}
+                      {{ getLastMessageText(room?.last_message) }}
                     </p>
                   </div>
                   <div v-if="room?.last_message" class="flex flex-col gap-1">

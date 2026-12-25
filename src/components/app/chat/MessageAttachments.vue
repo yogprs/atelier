@@ -1,0 +1,99 @@
+<script setup lang="ts">
+import type { MessageType } from "@/types/chatMessage";
+import { Icon } from "@iconify/vue";
+import { Image } from "primevue";
+import { computed, ref } from "vue";
+
+const props = defineProps<{
+  attachments: string[];
+  type: MessageType;
+  /** The chosen files, while the message is still being sent. */
+  files?: File[];
+  /** Sent by the current user, so shown on the dark bubble. */
+  own: boolean;
+}>();
+
+const PREVIEW_COUNT = 4;
+const IMAGE_EXTENSION = /^(avif|bmp|gif|heic|heif|jfif|jpe?g|png|svg|webp)$/i;
+
+const showAll = ref<boolean>(false);
+
+/** The API only gives links, so the kind of file comes from the extension. */
+const items = computed(() =>
+  props.attachments.map((url, index) => {
+    const file = props.files?.[index];
+    const path = file?.name ?? url.split(/[?#]/)[0];
+    const extension = /\.([a-z0-9]{1,10})$/i.exec(path)?.[1] ?? "";
+    const isImage = file
+      ? file.type.startsWith("image/")
+      : props.type === "image" ||
+        (props.type === "mixed" && IMAGE_EXTENSION.test(extension));
+    const label =
+      extension && extension.toLowerCase() !== "bin"
+        ? `${extension.toUpperCase()} file`
+        : "File";
+
+    return { url, isImage, name: file?.name ?? label };
+  }),
+);
+const images = computed(() => items.value.filter((item) => item.isImage));
+const documents = computed(() => items.value.filter((item) => !item.isImage));
+const visibleImages = computed(() =>
+  showAll.value ? images.value : images.value.slice(0, PREVIEW_COUNT),
+);
+const hiddenCount = computed(
+  () => images.value.length - visibleImages.value.length,
+);
+</script>
+
+<template>
+  <div class="py-2 flex flex-col gap-1">
+    <div
+      v-if="images.length > 0"
+      :class="`${images.length > 1 ? 'grid grid-cols-2' : 'grid grid-cols-1'} gap-1 rounded-xl overflow-hidden relative`"
+    >
+      <div
+        v-for="image in visibleImages"
+        :key="image.url"
+        :class="`${images.length > 1 ? 'w-25! h-25! rounded-lg!' : 'w-45! h-45! rounded-xl!'}`"
+      >
+        <Image
+          :src="image.url"
+          alt="Photo"
+          preview
+          :pt="{
+            root: {
+              class: 'w-full h-full',
+            },
+            image: {
+              class: 'w-full h-full object-cover',
+            },
+          }"
+        />
+      </div>
+      <button
+        v-if="hiddenCount > 0"
+        type="button"
+        :aria-label="`Show ${hiddenCount} more photos`"
+        class="absolute right-0 bottom-0 w-25 h-25 rounded-lg flex flex-col justify-center items-center bg-[#00000080] cursor-pointer"
+        @click="showAll = true"
+      >
+        <span class="text-sm font-semibold text-white">
+          + {{ hiddenCount }}
+        </span>
+      </button>
+    </div>
+
+    <a
+      v-for="document in documents"
+      :key="document.url"
+      :href="document.url"
+      target="_blank"
+      rel="noopener noreferrer"
+      :class="`flex items-center gap-2 text-xs hover:underline ${own ? 'text-white' : 'text-primary-base'}`"
+    >
+      <Icon icon="mdi:file-outline" class="size-5 shrink-0" />
+      <span class="truncate">{{ document.name }}</span>
+    </a>
+  </div>
+</template>
