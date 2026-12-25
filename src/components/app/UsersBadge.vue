@@ -15,7 +15,7 @@ const emit = defineEmits<{
   (e: "remove", id: string): void;
 }>();
 
-const selectedUser = ref<string>();
+const search = defineModel<string>("search");
 const scrollMembers = ref<any>(null);
 
 // const users = computed(() => {
@@ -98,9 +98,12 @@ watch(
       </div>
       <Form class="w-full pb-4">
         <InputText
-          v-model="selectedUser"
+          v-model="search"
           name="user"
           type="text"
+          placeholder="Search Contacts..."
+          aria-label="Search contacts"
+          autocomplete="off"
           fluid
           size="small"
           class="flex-1 bg-transparent! border-0 shadow-none text-black/70! placeholder:text-black/50!"

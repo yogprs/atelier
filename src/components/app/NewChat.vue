@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import apiClient from "@/lib/apiClient";
+import { useContacts } from "@/composables/useContacts";
 import { useRoomStore } from "@/stores/room";
-import type { ApiResponse } from "@/types/general";
-import type { User } from "@/types/user";
 import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
 import { Button, Image, InputGroup, InputText } from "primevue";
-import { computed, onMounted, ref } from "vue";
+import { onMounted } from "vue";
 
 const emit = defineEmits<{
   (e: "change-type", title: "direct" | "groupMember" | "group"): void;
@@ -14,31 +12,7 @@ const emit = defineEmits<{
 }>();
 
 const roomStore = useRoomStore();
-const searchModel = ref<string>();
-const users = ref<User[]>();
-
-const groupedUsers = computed(() => {
-  if (!users.value) return {};
-
-  const sorted = [...users.value].sort((a, b) =>
-    a.username.localeCompare(b.username),
-  );
-
-  return sorted.reduce(
-    (groups, user) => {
-      const letter = user.username.charAt(0).toUpperCase();
-
-      if (!groups[letter]) {
-        groups[letter] = [];
-      }
-
-      groups[letter].push(user);
-
-      return groups;
-    },
-    {} as Record<string, User[]>,
-  );
-});
+const { search, groupedContacts, emptyMessage, loadContacts } = useContacts();
 
 const handleNewGroup = () => {
   emit("change-type", "groupMember");
@@ -54,24 +28,14 @@ const toggleUser = (userId: string) => {
   emit("visible", false);
 };
 
-const getUsers = async () => {
-  try {
-    const response = await apiClient.get<ApiResponse<User[]>>("/users/");
-
-    users.value = response.data;
-  } catch (error) {
-    console.error(error);
-  }
-};
-
 onMounted(() => {
-  getUsers();
+  loadContacts();
 });
 </script>
 
 <template>
   <div class="px-6 py-5">
-    <Form @submit="console.log('masuk')" class="h-12.5 px-2">
+    <Form class="h-12.5 px-2">
       <InputGroup
         class="bg-neutral-inputBg! border border-neutral-300 text-neutral-400! rounded-xl h-12 overflow-hidden px-2 items-center shadow"
       >
@@ -84,11 +48,13 @@ onMounted(() => {
         </Button>
 
         <InputText
-          v-model="searchModel"
+          v-model="search"
           name="search"
           type="text"
           fluid
           placeholder="Search Contacts..."
+          aria-label="Search contacts"
+          autocomplete="off"
           size="small"
           class="flex-1 bg-transparent border-0 shadow-none text-black/70! placeholder:text-black/50!"
           :pt="{
@@ -129,7 +95,15 @@ onMounted(() => {
       <div
         class="scroll-user bg-neutral-inputBg shadow border border-neutral-300 rounded-xl mb-4 h-fit max-h-84 overflow-y-auto"
       >
-        <div v-for="(group, letter) in groupedUsers" :key="letter">
+        <p
+          v-if="emptyMessage"
+          role="status"
+          class="px-4 py-6 text-center text-sm text-neutral-500"
+        >
+          {{ emptyMessage }}
+        </p>
+
+        <div v-for="(group, letter) in groupedContacts" :key="letter">
           <!-- Header Huruf -->
           <div
             class="sticky top-0 z-10 bg-neutral-inputBg px-4 py-2 text-xs font-semibold text-neutral-500"

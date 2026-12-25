@@ -83,7 +83,16 @@ export const useWebSocketStore = defineStore("websocket", {
 
       socket.onmessage = (event) => {
         if (this.socket !== socket) return;
-        const parsed = JSON.parse(event.data) as WsIncomingMessage;
+
+        let parsed: WsIncomingMessage;
+        try {
+          parsed = JSON.parse(event.data);
+        } catch {
+          // Under load the server can join several events in one frame. Views
+          // load what they missed from the API.
+          this.reconnectCount++;
+          return;
+        }
 
         const msg: BroadcastMessage = {
           room_id: parsed?.room_id,

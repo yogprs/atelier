@@ -5,7 +5,7 @@ import { defineStore } from "pinia";
 
 interface RoomState {
   isUpdated: boolean;
-  updatedType: "create" | "update" | "leave" | null;
+  updatedType: "create" | "update" | "leave" | "message" | null;
   roomDetail: RoomDetail | null;
   selectedRoom: {
     id: string | null;
@@ -24,6 +24,19 @@ export const useRoomStore = defineStore("room", {
     selectedMembers: null,
   }),
 
+  getters: {
+    /**
+     * Identifies the open chat. A direct chat is identified by the other user,
+     * so its key stays the same when the first message creates the room.
+     */
+    conversationKey: ({ selectedRoom }): string | null => {
+      if (!selectedRoom) return null;
+      return selectedRoom.roomType === "direct" && selectedRoom.targetUserId
+        ? `user:${selectedRoom.targetUserId}`
+        : `room:${selectedRoom.id}`;
+    },
+  },
+
   actions: {
     async getRoomDetail(id: string) {
       try {
@@ -31,6 +44,8 @@ export const useRoomStore = defineStore("room", {
           `/room/${id}`,
         );
 
+        // Another chat was opened while this was loading.
+        if (this.selectedRoom?.id !== id) return;
         this.roomDetail = response.data ?? null;
       } catch (error) {
         console.error(error);
@@ -51,7 +66,7 @@ export const useRoomStore = defineStore("room", {
       this.selectedMembers = members;
     },
 
-    setUpdated(isUpdate: boolean, type: "create" | "update" | "leave" | null) {
+    setUpdated(isUpdate: boolean, type: RoomState["updatedType"]) {
       this.isUpdated = isUpdate;
       this.updatedType = type;
     },
