@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import apiClient from "@/lib/apiClient";
-import type { ApiResponse } from "@/types/general";
+import { useContacts } from "@/composables/useContacts";
 import type { User } from "@/types/user";
 import { Button, Image } from "primevue";
-import { computed, nextTick, onMounted, ref } from "vue";
+import { nextTick, onMounted, ref } from "vue";
 import UsersBadge from "./UsersBadge.vue";
 import { Icon } from "@iconify/vue";
 import { useRoomStore } from "@/stores/room.ts";
@@ -19,32 +18,10 @@ const emit = defineEmits<{
 const roomStore = useRoomStore();
 // const selectedUsers = defineModel<Pick<User, "id" | "avatar" | "username">[]>();
 
-const users = ref<User[]>();
+const { search, contacts, groupedContacts, emptyMessage, loadContacts } =
+  useContacts();
 const selectedUsers = ref<Pick<User, "id" | "avatar" | "username">[]>([]);
 const scrollMembers = ref<any>(null);
-
-const groupedUsers = computed(() => {
-  if (!users.value) return {};
-
-  const sorted = [...users.value].sort((a, b) =>
-    a.username.localeCompare(b.username),
-  );
-
-  return sorted.reduce(
-    (groups, user) => {
-      const letter = user.username.charAt(0).toUpperCase();
-
-      if (!groups[letter]) {
-        groups[letter] = [];
-      }
-
-      groups[letter].push(user);
-
-      return groups;
-    },
-    {} as Record<string, User[]>,
-  );
-});
 
 const toggleUser = (user: User) => {
   if (selectedUsers.value?.find((data) => data.id === user.id)) return;
@@ -71,16 +48,6 @@ const scrollToDown = async () => {
   });
 };
 
-const getUsers = async () => {
-  try {
-    const response = await apiClient.get<ApiResponse<User[]>>("/users/");
-
-    users.value = response.data;
-  } catch (error) {
-    console.error(error);
-  }
-};
-
 const continueAction = () => {
   const ids = selectedUsers.value
     ? selectedUsers.value?.map((data) => data.id)
@@ -91,11 +58,11 @@ const continueAction = () => {
 };
 
 onMounted(async () => {
-  await getUsers();
+  await loadContacts();
 
   if (roomStore.selectedMembers && roomStore.selectedMembers.length) {
-    selectedUsers.value = users
-      .value!.filter((user) => roomStore.selectedMembers?.includes(user.id))
+    selectedUsers.value = contacts.value
+      .filter((user) => roomStore.selectedMembers?.includes(user.id))
       .map((user) => ({
         id: user.id,
         avatar: user.avatar,
@@ -136,14 +103,26 @@ onMounted(async () => {
 <template>
   <div class="px-6 py-5">
     <div class="px-2 pb-2">
-      <UsersBadge @remove="removeSelectedUser" :data="selectedUsers" />
+      <UsersBadge
+        v-model:search="search"
+        @remove="removeSelectedUser"
+        :data="selectedUsers"
+      />
     </div>
 
     <div class="px-2 overflow-hidden">
       <div
         class="scroll-user bg-neutral-inputBg shadow border border-neutral-300 rounded-xl mb-4 h-fit max-h-72 overflow-y-auto"
       >
-        <div v-for="(group, letter) in groupedUsers" :key="letter">
+        <p
+          v-if="emptyMessage"
+          role="status"
+          class="px-4 py-6 text-center text-sm text-neutral-500"
+        >
+          {{ emptyMessage }}
+        </p>
+
+        <div v-for="(group, letter) in groupedContacts" :key="letter">
           <!-- Header Huruf -->
           <div
             class="sticky top-0 z-10 bg-neutral-inputBg px-4 py-2 text-xs font-semibold text-neutral-500"
