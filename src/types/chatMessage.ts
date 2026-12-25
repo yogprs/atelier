@@ -2,7 +2,10 @@ import type { RoomDetail } from "./room";
 import type { User } from "./user";
 
 export interface ChatMessageProps {
-  idRoom: string;
+  /** `conversationKey` of this chat. Also use it as the component key. */
+  conversation: string;
+  /** Null while a direct chat has no room yet. */
+  idRoom: string | null;
   idUser: string | null;
 }
 
@@ -28,6 +31,9 @@ export interface Message {
   message_type: MessageType;
   timestamp: string;
   attachments?: string[];
+  client_message_id?: string;
+  /** Only on messages that the server has not stored. */
+  status?: "sending" | "failed";
 }
 
 export interface PendingMessage {

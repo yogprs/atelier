@@ -1,10 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type {
-  Message,
-  ChatMessageProps,
-  MessageType,
-} from "@/types/chatMessage";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import type { Message, ChatMessageProps } from "@/types/chatMessage";
 import apiClient from "@/lib/apiClient";
 import type { RoomMessage } from "@/types/room";
 import { formatDate, formatTime } from "@/utils/dateFormat";
@@ -24,23 +20,43 @@ import { Icon } from "@iconify/vue";
 import { useWebSocketStore } from "@/stores/websocket";
 import { Form } from "@primevue/forms";
 import type { CheckDirect } from "@/types/direct";
-import { useRoomStore } from "@/stores/room";
+import { useOutboxStore } from "@/stores/outbox";
 
 const toast = useToast();
 const auth = useAuthStore();
-const roomStore = useRoomStore();
+const outbox = useOutboxStore();
 const websocket = useWebSocketStore();
 
 const props = defineProps<ChatMessageProps>();
-const roomId = ref<string | null>();
+const roomId = ref<string | null>(props.idRoom || null);
 const pageLimit = ref<number>(40);
-const messages = ref<Message[]>();
+/** Messages stored on the server, oldest first. */
+const messages = ref<Message[]>([]);
+/** True once the newest page has been loaded. */
+const isLoaded = ref<boolean>(false);
+
+/** Stored messages, followed by the ones still being sent from this chat. */
+const visibleMessages = computed<Message[]>(() => {
+  const storedIds = new Set(messages.value.map((m) => m.client_message_id));
+  return [
+    ...messages.value,
+    ...outbox.items.filter(
+      (m) =>
+        m.conversation === props.conversation &&
+        !storedIds.has(m.client_message_id),
+    ),
+  ];
+});
 const nextCursor = ref<string | null>();
 const hasMore = ref<boolean>(false);
 const loadingMessage = ref<boolean>(true);
 const selectedMessageIds = ref<string[]>();
 const scrollMessage = ref<any>(null);
-const messageModel = ref<string | null>();
+// Kept per chat, so text typed for one person never shows up in another chat.
+const messageModel = computed<string | null>({
+  get: () => outbox.drafts[props.conversation] ?? "",
+  set: (text) => outbox.setDraft(props.conversation, text ?? ""),
+});
 const lastProcessedTriggerRef = ref<number>(websocket.triggerUpdate);
 const loadingMore = ref<boolean>(false);
 const showScrollToBottom = ref<boolean>(false);
@@ -191,12 +207,28 @@ const toggleAttachment = (event: MouseEvent) => {
 };
 
 const handleSendMessage = async () => {
-  // if (!messageModel.value) return;
-  if (!roomId.value) {
-    await createDirectMessage(props?.idUser as string, "text");
-    return;
-  }
-  return await handleSendMessageHaveId();
+  const hasAttachments =
+    pendingImages.value.length > 0 || pendingFiles.value.length > 0;
+
+  // Attachments need a room, which the first text message creates.
+  if (hasAttachments && roomId.value) return await sendAttachments();
+  sendText();
+};
+
+const sendText = () => {
+  const content = messageModel.value ?? "";
+  if (!content.trim()) return;
+
+  outbox.send({
+    conversation: props.conversation,
+    roomId: roomId.value,
+    targetUserId: props.idUser,
+    senderId: auth.user?.user_id ?? "",
+    senderName: auth.user?.username ?? "",
+    content,
+  });
+  messageModel.value = "";
+  scrollToDown();
 };
 
 const scrollToDown = async () => {
@@ -212,52 +244,7 @@ const scrollToDown = async () => {
   showScrollToBottom.value = false;
 };
 
-const createDirectMessage = async (
-  userId: string,
-  messageType: MessageType,
-) => {
-  try {
-    const hasText = messageModel.value && messageModel.value?.trim().length > 0;
-
-    if (!hasText) return;
-
-    const response = await apiClient.post<ApiResponse>("/room/direct", {
-      target_user_id: userId,
-      message_type: messageType,
-      content: messageModel.value,
-    });
-
-    const now = new Date().toISOString();
-
-    roomId.value = response.data as string;
-
-    const newMessage: Message = {
-      id: `temp-${Date.now()}`,
-      room_id: roomId.value as string,
-      sender_id: auth.session?.user?.user_id || "",
-      sender_name: auth.session?.user?.username || "",
-      content: messageModel.value as string,
-      message_type: "text",
-      timestamp: now,
-    };
-
-    messages.value = [...messages.value!, newMessage];
-
-    clearAllPending();
-    messageModel.value = null;
-
-    roomStore.setUpdated(true, "create");
-    scrollToDown();
-  } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: "error",
-      summary: "Failed to create direct message.",
-    });
-  }
-};
-
-const handleSendMessageHaveId = async () => {
+const sendAttachments = async () => {
   const hasText = messageModel.value && messageModel.value?.trim().length > 0;
   const hasImages = pendingImages.value && pendingImages.value?.length > 0;
   const hasFiles = pendingFiles.value && pendingFiles.value?.length > 0;
@@ -316,37 +303,6 @@ const handleSendMessageHaveId = async () => {
     messageModel.value = null;
 
     await uploadFiles(roomId.value as string, filesToUpload, textContent);
-  } else {
-    if (!hasText) return;
-    // Kirim pesan teks biasa
-    const payload = {
-      type: "message_group",
-      room_id: roomId.value as string,
-      data: {
-        room_id: roomId.value,
-        content: messageModel.value,
-        message_type: "text",
-        sender_name: auth.session?.user?.username,
-      },
-    };
-
-    websocket.send(payload);
-
-    const newMessage: Message = {
-      id: `temp-${Date.now()}`,
-      room_id: roomId.value as string,
-      sender_id: auth.session?.user?.user_id || "",
-      sender_name: auth.session?.user?.username || "",
-      content: messageModel.value as string,
-      message_type: "text",
-      timestamp: now,
-    };
-
-    messages.value = [...messages.value!, newMessage];
-
-    websocket.setLastMessage(payload);
-
-    messageModel.value = null;
   }
 
   scrollToDown();
@@ -402,9 +358,19 @@ const fetchMessage = async (additionalParams?: string, isLoadMore = false) => {
   }
 };
 
+/** Add a stored message at its place in time, replacing an older copy. */
+const insertMessage = (message: Message) => {
+  const others = messages.value.filter((m) => m.id !== message.id);
+  const time = Date.parse(message.timestamp);
+  let index = others.length;
+  while (index > 0 && Date.parse(others[index - 1].timestamp) > time) index--;
+  others.splice(index, 0, message);
+  messages.value = others;
+};
+
 /**
- * Merge the newest page into the open room after a reconnect. Unlike
- * fetchMessage this keeps loaded history and the scroll position.
+ * Load the newest page and merge it into the chat. Loaded history, the scroll
+ * position, and messages that arrived in the meantime are kept.
  */
 const syncMessages = async () => {
   const room = roomId.value;
@@ -414,11 +380,11 @@ const syncMessages = async () => {
     const response = await apiClient.get<ApiResponse<RoomMessage>>(
       `/message/${room}?limit=${pageLimit.value}`,
     );
-    if (roomId.value !== room) return;
 
     const latest = [...(response.data?.messages ?? [])].reverse();
     const latestIds = new Set(latest.map((m) => m.id));
-    const current = messages.value ?? [];
+    const newest = Date.parse(latest.at(-1)?.timestamp ?? "") || 0;
+    const current = messages.value;
     const isTemp = (m: Message) => m.id.startsWith("temp-");
 
     // Local bubbles that the server has not stored.
@@ -429,12 +395,15 @@ const syncMessages = async () => {
           (l) => l.sender_id === m.sender_id && l.content === m.content,
         ),
     );
+    const others = current.filter((m) => !isTemp(m) && !latestIds.has(m.id));
+    const arrived = others.filter((m) => Date.parse(m.timestamp) > newest);
 
     let history: Message[] = [];
-    if (current.some((m) => latestIds.has(m.id))) {
-      history = current.filter((m) => !isTemp(m) && !latestIds.has(m.id));
+    if (isLoaded.value && current.some((m) => latestIds.has(m.id))) {
+      history = others.filter((m) => !arrived.includes(m));
     } else {
-      // More than a page was missed, so older pages are loaded from here again.
+      // The first load, or more than a page was missed. Older pages are loaded
+      // from here.
       nextCursor.value = response.data?.next_cursor;
       hasMore.value = response.data?.has_more ?? false;
     }
@@ -443,7 +412,8 @@ const syncMessages = async () => {
     const wasAtBottom =
       !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100;
 
-    messages.value = [...history, ...latest, ...unsaved];
+    messages.value = [...history, ...latest, ...arrived, ...unsaved];
+    isLoaded.value = true;
 
     if (wasAtBottom) scrollToDown();
   } catch (error) {
@@ -451,31 +421,30 @@ const syncMessages = async () => {
   }
 };
 
-const fetchRoomDirect = async (userId: string) => {
+/** Find the room of a direct chat that was opened from the user list. */
+const findDirectRoom = async () => {
   try {
     const response = await apiClient.get<ApiResponse<CheckDirect>>(
-      `/room/direct/${userId}`,
+      `/room/direct/${props.idUser}`,
     );
 
-    roomId.value = response.data?.id ?? null;
+    roomId.value ??= response.data?.id || null;
   } catch (error) {
     console.error(error);
   }
 };
 
-// const createDirectMessage = async (userId: string) => {
-//   try {
-//     const response = await apiClient.post<ApiResponse>("/room/direct", {
-//       target_user_id: userId,
-//       message_type: "text",
-//       content: messageModel.value,
-//     });
+const load = async () => {
+  if (!roomId.value && props.idUser) await findDirectRoom();
+  await syncMessages();
+};
 
-//     roomId.value = response.data;
-//   } catch (error) {
-//     console.error(error);
-//   }
-// }
+/** The room was created, by this side or by the other one. */
+const adoptRoom = (id: string) => {
+  if (roomId.value) return;
+  roomId.value = id;
+  syncMessages();
+};
 
 const uploadImage = async (room: string, images: File[], content?: string) => {
   try {
@@ -525,30 +494,24 @@ const uploadFiles = async (room: string, files: File[], content?: string) => {
   }
 };
 
-watch(
-  [() => props.idRoom, () => props.idUser],
-  ([newIdRoom, newIdUser], [oldIdRoom, oldIdUser]) => {
-    if (newIdRoom && newIdRoom !== oldIdRoom) {
-      roomId.value = newIdRoom;
-    }
+// This component is created again for every conversation, so a late response can
+// only reach the chat that asked for it.
+load();
 
-    if (newIdUser && newIdUser !== oldIdUser) {
-      fetchRoomDirect(newIdUser);
-    }
-  },
-  {
-    immediate: true,
+watch(
+  () => props.idRoom,
+  (id) => {
+    if (id) adoptRoom(id);
   },
 );
 
 watch(
-  () => roomId.value,
+  () => outbox.delivered.length,
   () => {
-    if (!roomId.value) {
-      messages.value = [];
+    for (const message of outbox.takeDelivered(props.conversation)) {
+      insertMessage(message);
+      adoptRoom(message.room_id);
     }
-
-    fetchMessage();
   },
   {
     immediate: true,
@@ -640,15 +603,9 @@ watch(
         timestamp: new Date(msg.timestamp || Date.now()).toISOString(),
       };
 
-      const existingIndex = (messages.value as Message[]).findIndex(
+      const existingIndex = messages.value.findIndex(
         (m) =>
           m.id === incomingMessage.id ||
-          (m.id.startsWith("temp-") &&
-            !m.id.startsWith("temp-image-") &&
-            !m.id.startsWith("temp-file-") &&
-            m.content === incomingMessage.content &&
-            m.sender_name === incomingMessage.sender_name &&
-            m.room_id === incomingMessage.room_id) ||
           (m.id.startsWith("temp-image-") &&
             m.sender_name === incomingMessage.sender_name &&
             m.room_id === incomingMessage.room_id) ||
@@ -658,11 +615,11 @@ watch(
       );
 
       if (existingIndex !== -1) {
-        const updatedMessages = [...(messages.value ?? [])];
+        const updatedMessages = [...messages.value];
         updatedMessages[existingIndex] = incomingMessage;
         messages.value = updatedMessages;
       } else {
-        messages.value = [...(messages.value ?? []), incomingMessage];
+        insertMessage(incomingMessage);
 
         await nextTick();
 
@@ -687,7 +644,7 @@ watch(
 
 watch(
   () => websocket.reconnectCount,
-  () => syncMessages(),
+  () => load(),
 );
 
 onMounted(() => {
@@ -722,12 +679,12 @@ onUnmounted(() => {
       ref="scrollMessage"
       class="flex-1 w-full min-h-0 overflow-y-auto scroll-message pb-2"
     >
-      <div :key="message?.id" v-for="(message, index) in messages">
+      <div :key="message?.id" v-for="(message, index) in visibleMessages">
         <!-- Date Separator -->
         <div
           v-if="
             showingDate(
-              messages?.map((val) => val?.timestamp) as string[],
+              visibleMessages.map((val) => val.timestamp),
               message?.timestamp,
               index,
             )
@@ -865,12 +822,25 @@ onUnmounted(() => {
               </p>
               <div class="flex flex-col items-end mt-px">
                 <span
-                  :class="`text-[10px] ${message?.sender_id === auth?.user?.user_id ? 'text-[#ffffff99]' : 'text-neutral-textMuted'}`"
+                  :class="`flex items-center gap-1 text-[10px] ${message?.sender_id === auth?.user?.user_id ? 'text-[#ffffff99]' : 'text-neutral-textMuted'}`"
                 >
                   {{ formatTime(message?.timestamp) }}
+                  <Icon
+                    v-if="message?.status === 'sending'"
+                    icon="mdi:clock-outline"
+                    aria-label="Sending"
+                  />
                 </span>
               </div>
             </div>
+            <button
+              v-if="message?.status === 'failed'"
+              type="button"
+              class="mt-1 text-xs font-medium text-error cursor-pointer hover:underline"
+              @click="outbox.retry(message.id)"
+            >
+              Not sent. Try again
+            </button>
           </div>
         </div>
       </div>

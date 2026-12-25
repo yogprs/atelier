@@ -6,6 +6,7 @@ import ChatMessage from "@/components/app/ChatMessage.vue";
 import DialogNewChat from "@/components/app/DialogNewChat.vue";
 import apiClient from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
+import { useOutboxStore } from "@/stores/outbox";
 import { useRoomStore } from "@/stores/room";
 import { useWebSocketStore } from "@/stores/websocket";
 import type { ApiResponse } from "@/types/general";
@@ -20,6 +21,7 @@ import { nextTick, onMounted, ref, watch } from "vue";
 const websocket = useWebSocketStore();
 const auth = useAuthStore();
 const roomStore = useRoomStore();
+const outbox = useOutboxStore();
 
 const scrollChat = ref<any>(null);
 
@@ -97,6 +99,15 @@ const getRooms = async () => {
   try {
     const response = await apiClient.get<ApiResponse<ApiRoom[]>>("/room/");
     rooms.value = response.data;
+
+    // A chat opened as new has a room once either side has written.
+    const selected = roomStore.selectedRoom;
+    if (selected?.targetUserId && !selected.id) {
+      const room = rooms.value?.find(
+        (r) => r.target_user_id === selected.targetUserId,
+      );
+      if (room) roomStore.setSelectedRoom({ ...selected, id: room.id });
+    }
   } catch (e) {
     console.error(e);
   } finally {
@@ -119,12 +130,15 @@ const getRooms = async () => {
 
 const getUser = async () => {
   // if (!selectedRoom.value?.target_user_id) return;
-  if (!roomStore.selectedRoom?.targetUserId) return;
+  const targetUserId = roomStore.selectedRoom?.targetUserId;
+  if (!targetUserId) return;
   try {
     const response = await apiClient.get<ApiResponse<User>>(
-      `/users/${roomStore.selectedRoom?.targetUserId}`,
+      `/users/${targetUserId}`,
     );
 
+    // Another chat was opened while this was loading.
+    if (roomStore.selectedRoom?.targetUserId !== targetUserId) return;
     userDetail.value = response.data;
   } catch (error) {
     console.error(error);
@@ -132,20 +146,15 @@ const getUser = async () => {
 };
 
 watch(
-  () => roomStore.selectedRoom,
-  (newRoom, oldRoom) => {
-    if (
-      newRoom?.id === oldRoom?.id &&
-      newRoom?.targetUserId === oldRoom?.targetUserId
-    )
-      return;
-
+  () => roomStore.conversationKey,
+  () => {
     showDetail.value = false;
+    // Never show the previous chat's name above the new one.
+    userDetail.value = null;
+    roomStore.roomDetail = null;
     if (roomStore.selectedRoom?.roomType === "group") {
-      userDetail.value = null;
       roomStore.getRoomDetail(roomStore.selectedRoom?.id as string);
     } else {
-      roomStore.roomDetail = null;
       getUser();
     }
   },
@@ -242,6 +251,7 @@ watch(
 watch(
   () => websocket.lastMessage,
   async () => {
+    if (!websocket.lastMessage) return;
     await getRooms();
     scrollToTop();
     websocket.setLastMessage(null);
@@ -253,7 +263,10 @@ watch(
 
 watch(
   () => websocket.reconnectCount,
-  () => getRooms(),
+  () => {
+    getRooms();
+    outbox.retryAll();
+  },
 );
 
 watch(
@@ -269,8 +282,6 @@ watch(
       roomStore.setSelectedRoom(null);
       showDetail.value = false;
     } else if (roomStore.updatedType === "create") {
-      if (!roomStore.selectedMembers || roomStore.selectedMembers?.length === 0)
-        return;
       roomStore.setSelectedMembers(null);
     }
 
@@ -430,8 +441,10 @@ watch(
 
             <ChatMessage
               class="flex-1 min-h-0"
-              :id-user="roomStore.selectedRoom?.targetUserId as string"
-              :id-room="roomStore.selectedRoom?.id as string"
+              :key="roomStore.conversationKey as string"
+              :conversation="roomStore.conversationKey as string"
+              :id-user="roomStore.selectedRoom?.targetUserId"
+              :id-room="roomStore.selectedRoom?.id"
             />
           </div>
         </div>

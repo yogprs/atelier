@@ -10,6 +10,7 @@ import {
 } from "../services/auth/tokenService";
 import type { AuthSession } from "../types/general";
 import { extractUserInfo, isTokenExpired } from "../utils/jwt";
+import { useOutboxStore } from "./outbox";
 import { useRoomStore } from "./room";
 import { useWebSocketStore } from "./websocket";
 
@@ -25,6 +26,7 @@ let initPromise: Promise<void> | null = null;
 function resetUserState(): void {
   useWebSocketStore().disconnect();
   useRoomStore().$reset();
+  useOutboxStore().$reset();
 }
 
 export const useAuthStore = defineStore("auth", {
