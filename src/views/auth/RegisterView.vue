@@ -77,8 +77,8 @@ const handleRegister = async (values: BodyRegister) => {
   } catch (e: unknown) {
     let summary = "Registrasi gagal. Coba lagi.";
     if (e instanceof ApiError) {
-      // The backend answers these with 500 and no error code, so the text is
-      // the only way to tell them apart.
+      // These come without an error code, so the text is the only way to tell
+      // them apart. The status is 409, or 500 on older backends.
       const provider = /already registered with (google|github)/i.exec(
         e.message,
       )?.[1];
@@ -88,7 +88,9 @@ const handleRegister = async (values: BodyRegister) => {
         summary = `Email ini terdaftar lewat ${name}. Silakan masuk dengan ${name}.`;
       } else if (/already registered/i.test(e.message)) {
         summary = "Email sudah terdaftar. Silakan login.";
-      } else if (/failed to create user/i.test(e.message)) {
+      } else if (
+        /failed to create user|username is already taken/i.test(e.message)
+      ) {
         summary = "Akun gagal dibuat. Coba username lain.";
       } else if (e.status === 429) {
         const retryAfter = (e.body as { retry_after?: number } | null)
