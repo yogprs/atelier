@@ -94,6 +94,10 @@ export const useWebSocketStore = defineStore("websocket", {
           return;
         }
 
+        // Calls ring on every device of the user, but the web cannot take one. Views
+        // reload on each event, and a single call sends dozens.
+        if (parsed?.type?.startsWith("call")) return;
+
         const msg: BroadcastMessage = {
           room_id: parsed?.room_id,
           type: parsed?.message_type,
