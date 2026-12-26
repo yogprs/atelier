@@ -208,20 +208,6 @@ watch(
 
     if (!msg || !msg.room_id) return;
 
-    if (msg.type === "new_room" && msg.data) {
-      const roomData = msg.data as ApiRoom;
-
-      const index = rooms.value?.findIndex((room) => room.id === roomData.id);
-
-      if (index === -1) {
-        rooms.value = [roomData, ...(rooms.value as ApiRoom[])];
-      } else {
-        rooms.value = rooms.value?.map((room) =>
-          room.id === roomData.id ? roomData : room,
-        );
-      }
-    }
-
     const isChatMessage = [
       "text",
       "image",

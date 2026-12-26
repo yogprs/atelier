@@ -21,14 +21,18 @@ const visible = defineModel<boolean>("visible", {
 
 const roomStore = useRoomStore();
 // const groupDetail = ref<RoomDetail>();
-const searchModel = ref<string>();
+const searchModel = ref<string>("");
 
 const groupedUsers = computed(() => {
-  if (!roomStore.roomDetail?.members) return {};
+  const query = searchModel.value.trim().toLowerCase();
 
-  const sorted = [...roomStore.roomDetail?.members].sort((a, b) =>
-    a.username.localeCompare(b.username),
-  );
+  const sorted = (roomStore.roomDetail?.members ?? [])
+    .filter(
+      (member) =>
+        member.username.toLowerCase().includes(query) ||
+        member.email.toLowerCase().includes(query),
+    )
+    .sort((a, b) => a.username.localeCompare(b.username));
 
   return sorted.reduce(
     (groups, user) => {
@@ -74,6 +78,7 @@ watch(
   () => {
     if (!visible.value) return;
 
+    searchModel.value = "";
     // getRoomDetail();
     roomStore.getRoomDetail(props.roomId);
   },
@@ -120,7 +125,7 @@ watch(
           </div>
 
           <div class="pt-5">
-            <Form @submit="console.log('masuk')" class="h-12.5 px-8">
+            <Form class="h-12.5 px-8">
               <InputGroup
                 class="bg-neutral-inputBg! border border-neutral-300 text-neutral-400! rounded-xl h-12 overflow-hidden px-2 items-center shadow"
               >
@@ -140,7 +145,9 @@ watch(
                   name="search"
                   type="text"
                   fluid
-                  placeholder="Search Contacts..."
+                  placeholder="Search members..."
+                  aria-label="Search members"
+                  autocomplete="off"
                   size="small"
                   class="flex-1 bg-transparent border-0 shadow-none text-black/70! placeholder:text-black/50!"
                   :pt="{
@@ -157,6 +164,14 @@ watch(
             <div
               class="scroll-user bg-neutral-inputBg h-fit max-h-112 overflow-y-auto"
             >
+              <p
+                v-if="!Object.keys(groupedUsers).length"
+                role="status"
+                class="px-4 py-6 text-center text-sm text-neutral-500"
+              >
+                No members found.
+              </p>
+
               <div
                 v-for="(members, letter) in groupedUsers"
                 :key="letter"

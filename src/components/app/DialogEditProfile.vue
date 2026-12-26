@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from "vue";
-import { Dialog, Button, InputText, Textarea } from "primevue";
+import { Dialog, Button, InputText, Textarea, useToast } from "primevue";
 import { Icon } from "@iconify/vue";
-import apiClient from "@/lib/apiClient";
+import apiClient, { getErrorReason } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
 import type { User } from "@/types/user";
@@ -13,6 +13,7 @@ const visible = defineModel<boolean>("visible", {
 
 const emit = defineEmits(["profileUpdated"]);
 
+const toast = useToast();
 const auth = useAuthStore();
 const isLoading = ref(false);
 const userProfile = ref<Partial<User>>({});
@@ -65,20 +66,36 @@ const handleFileChange = (event: Event) => {
   }
 };
 
+const showError = (detail: string) => {
+  toast.add({
+    severity: "error",
+    summary: "Failed to update profile.",
+    detail,
+    life: 5000,
+  });
+};
+
 const saveProfile = async () => {
+  // Only send what changed. An empty about comes from the server as null.
+  const profilePayload: { username?: string; about?: string } = {};
+  const username = form.value.username.trim();
+  if (username !== (userProfile.value.username ?? "")) {
+    profilePayload.username = username;
+  }
+  if (form.value.about !== (userProfile.value.about ?? "")) {
+    profilePayload.about = form.value.about;
+  }
+
+  if (profilePayload.username !== undefined && username.length < 3) {
+    showError("Username needs at least 3 characters.");
+    return;
+  }
+
   isLoading.value = true;
   try {
     // 1. Update text profile
-    const profilePayload: { username?: string; about?: string } = {};
-    if (form.value.username !== userProfile.value.username) {
-      profilePayload.username = form.value.username;
-    }
-    if (form.value.about !== userProfile.value.about) {
-      profilePayload.about = form.value.about;
-    }
-
     if (Object.keys(profilePayload).length > 0) {
-      await apiClient.patch("/users/avatar", profilePayload);
+      await apiClient.patch("/users/info", profilePayload);
     }
 
     // 2. Update avatar if a new file is selected
@@ -93,6 +110,7 @@ const saveProfile = async () => {
     visible.value = false;
   } catch (error) {
     console.error("Failed to update profile", error);
+    showError(getErrorReason(error));
   } finally {
     isLoading.value = false;
   }
@@ -148,10 +166,10 @@ onMounted(() => {
           type="file"
           ref="fileInput"
           class="hidden"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           @change="handleFileChange"
         />
-        <p class="text-xs text-neutral-400">Allowed formats: JPG, PNG, GIF</p>
+        <p class="text-xs text-neutral-400">Allowed formats: JPG, PNG, WebP</p>
       </div>
 
       <!-- Form Section -->
@@ -163,6 +181,7 @@ onMounted(() => {
           <InputText
             id="username"
             v-model="form.username"
+            maxlength="50"
             placeholder="Enter username"
             class="w-full p-2.5 rounded-lg border-neutral-200 focus:border-primary-base focus:ring-1 focus:ring-primary-base transition-all"
           />
@@ -176,6 +195,7 @@ onMounted(() => {
             id="about"
             v-model="form.about"
             rows="4"
+            maxlength="500"
             placeholder="Tell us about yourself"
             class="w-full p-2.5 rounded-lg border-neutral-200 focus:border-primary-base focus:ring-1 focus:ring-primary-base transition-all resize-none"
           />

@@ -39,6 +39,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Why a request failed, in words that can be shown to the user. */
+export function getErrorReason(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : "Could not reach the server. Please try again.";
+}
+
 /**
  * RequestConfig extends the standard RequestInit with
  * additional options for our API client.
