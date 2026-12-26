@@ -498,6 +498,7 @@ watch(
         message_type: resolvedType,
         timestamp: new Date(msg.timestamp || Date.now()).toISOString(),
         attachments: msg.attachments,
+        files: msg.files,
       };
 
       const isKnown = messages.value.some((m) => m.id === incomingMessage.id);

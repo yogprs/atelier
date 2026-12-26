@@ -23,6 +23,13 @@ export interface ChatHeaderProps {
   data: RoomDetailHeader | UserDetailHeader;
 }
 
+/** What is known about the file behind an attachment link. */
+export interface AttachmentFile {
+  name: string;
+  /** Media type, such as image/png. */
+  type: string;
+}
+
 export interface Message {
   id: string;
   room_id: string;
@@ -32,11 +39,11 @@ export interface Message {
   message_type: MessageType;
   timestamp: string;
   attachments?: string[];
+  /** The files of `attachments`, in the same order. */
+  files?: AttachmentFile[];
   client_message_id?: string;
   /** Only on messages that the server has not stored. */
   status?: "sending" | "failed";
-  /** The files behind `attachments`, also only before the server has them. */
-  files?: File[];
   /** Why sending failed, when trying again will not simply help. */
   error?: string;
 }
