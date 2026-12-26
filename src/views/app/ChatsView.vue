@@ -20,7 +20,8 @@ import type { User } from "@/types/user";
 import { formatDate } from "@/utils/dateFormat";
 import { toTitleCase } from "@/utils/stringFormat";
 import { Icon } from "@iconify/vue";
-import { Button, Image } from "primevue";
+import { Button } from "primevue";
+import AvatarImage from "@/components/app/AvatarImage.vue";
 import { nextTick, onMounted, ref, watch } from "vue";
 
 const websocket = useWebSocketStore();
@@ -368,10 +369,10 @@ watch(
                   <div
                     class="size-12 overflow-hidden rounded-full border-2 border-slate-200"
                   >
-                    <Image
-                      :src="room?.avatar ?? room?.target_avatar_url"
-                      :alt="`avatar-${room?.avatar ?? room?.target_username}`"
-                      class="size-12 object-cover"
+                    <AvatarImage
+                      :src="room.avatar ?? room.target_avatar_url"
+                      :alt="`avatar-${room.name || room.target_username}`"
+                      :kind="room.room_type === 'group' ? 'group' : 'user'"
                     />
                   </div>
                   <!-- Status Online Indicator -->

@@ -3,7 +3,8 @@ import { useContacts } from "@/composables/useContacts";
 import { useRoomStore } from "@/stores/room";
 import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
-import { Button, Image, InputGroup, InputText } from "primevue";
+import { Button, InputGroup, InputText } from "primevue";
+import AvatarImage from "./AvatarImage.vue";
 import { onMounted } from "vue";
 
 const emit = defineEmits<{
@@ -125,7 +126,10 @@ onMounted(() => {
                   class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
                 >
                   <!-- <Icon icon="ion:people" class="size-6" /> -->
-                  <Image :src="user.avatar" :alt="`avatar-${user.username}`" />
+                  <AvatarImage
+                    :src="user.avatar"
+                    :alt="`avatar-${user.username}`"
+                  />
                 </div>
 
                 <div class="flex flex-col items-start min-w-0">

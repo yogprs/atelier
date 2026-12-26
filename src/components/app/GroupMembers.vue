@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useContacts } from "@/composables/useContacts";
 import type { User } from "@/types/user";
-import { Button, Image } from "primevue";
+import { Button } from "primevue";
+import AvatarImage from "./AvatarImage.vue";
 import { nextTick, onMounted, ref } from "vue";
 import UsersBadge from "./UsersBadge.vue";
 import { Icon } from "@iconify/vue";
@@ -144,7 +145,10 @@ onMounted(async () => {
                   class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
                 >
                   <!-- <Icon icon="ion:people" class="size-6" /> -->
-                  <Image :src="user.avatar" :alt="`avatar-${user.username}`" />
+                  <AvatarImage
+                    :src="user.avatar"
+                    :alt="`avatar-${user.username}`"
+                  />
                 </div>
 
                 <div class="flex flex-col items-start min-w-0">

@@ -3,6 +3,7 @@ import type { MessageType } from "@/types/chatMessage";
 import { Icon } from "@iconify/vue";
 import { Image } from "primevue";
 import { computed, ref } from "vue";
+import photoUnavailable from "@/assets/images/photo-unavailable.svg";
 
 const props = defineProps<{
   attachments: string[];
@@ -17,6 +18,8 @@ const PREVIEW_COUNT = 4;
 const IMAGE_EXTENSION = /^(avif|bmp|gif|heic|heif|jfif|jpe?g|png|svg|webp)$/i;
 
 const showAll = ref<boolean>(false);
+/** The links that did not load. A signed link stops working after a day. */
+const failedUrls = ref<string[]>([]);
 
 /** The API only gives links, so the kind of file comes from the extension. */
 const items = computed(() =>
@@ -57,7 +60,15 @@ const hiddenCount = computed(
         :key="image.url"
         :class="`${images.length > 1 ? 'w-25! h-25! rounded-lg!' : 'w-45! h-45! rounded-xl!'}`"
       >
+        <img
+          v-if="failedUrls.includes(image.url)"
+          :src="photoUnavailable"
+          alt="Photo unavailable"
+          title="Photo unavailable"
+          class="w-full h-full object-cover"
+        />
         <Image
+          v-else
           :src="image.url"
           alt="Photo"
           preview
@@ -69,6 +80,7 @@ const hiddenCount = computed(
               class: 'w-full h-full object-cover',
             },
           }"
+          @error="failedUrls.push(image.url)"
         />
       </div>
       <button

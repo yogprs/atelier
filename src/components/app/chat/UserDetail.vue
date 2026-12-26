@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Icon } from "@iconify/vue";
+import AvatarImage from "../AvatarImage.vue";
 
 defineProps<{
   user: {
@@ -37,15 +38,7 @@ const emit = defineEmits(["close"]);
       <div
         class="w-48 h-48 rounded-full overflow-hidden mb-5 bg-neutral-bg shrink-0 group"
       >
-        <img
-          v-if="user.avatarUrl"
-          :src="user.avatarUrl"
-          alt="Avatar"
-          class="w-full h-full object-cover"
-        />
-        <div v-else class="w-full h-full flex items-center justify-center">
-          <Icon icon="carbon:user-avatar-filled" class="text-7xl" />
-        </div>
+        <AvatarImage :src="user.avatarUrl" alt="Avatar" />
       </div>
       <h1 class="text-2xl font-normal mb-1 text-center">
         {{ user.name }}

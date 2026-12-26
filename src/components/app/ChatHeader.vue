@@ -6,7 +6,8 @@ import type {
 } from "@/types/chatMessage";
 import type { RoomMember } from "@/types/room";
 import { Icon } from "@iconify/vue";
-import { Button, Image } from "primevue";
+import { Button } from "primevue";
+import AvatarImage from "./AvatarImage.vue";
 import { ref, watch } from "vue";
 
 const props = defineProps<ChatHeaderProps>();
@@ -64,11 +65,15 @@ watch(
           <div
             class="size-12 overflow-hidden rounded-full border-2 border-slate-200"
           >
-            <Image
-              v-if="props.data?.avatar"
-              :src="props.data?.avatar"
+            <AvatarImage
+              v-if="props.data?.id"
+              :src="props.data.avatar"
               :alt="`avatar-${(props.data as RoomDetailHeader)?.name ?? (props.data as UserDetailHeader)?.username}`"
-              class="size-12 object-cover"
+              :kind="
+                (props.data as RoomDetailHeader).room_type === 'group'
+                  ? 'group'
+                  : 'user'
+              "
             />
           </div>
         </div>
