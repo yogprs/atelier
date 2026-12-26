@@ -5,7 +5,8 @@ import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
 import type { User } from "@/types/user";
 import { Icon } from "@iconify/vue";
-import { Button, Image, Popover, ToggleSwitch, Divider } from "primevue";
+import { Button, Popover, ToggleSwitch, Divider } from "primevue";
+import AvatarImage from "./AvatarImage.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
@@ -113,10 +114,10 @@ onMounted(() => {
           :class="`flex items-center justify-center p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 group hover:bg-[#F0F2FF] overflow-hidden`"
         >
           <div class="overflow-hidden rounded-full size-8">
-            <Image
-              :src="profile?.avatar"
-              :alt="`profile-${profile?.username}`"
-              class="w-full h-full object-cover rounded-full"
+            <AvatarImage
+              v-if="profile"
+              :src="profile.avatar"
+              :alt="`profile-${profile.username}`"
             />
           </div>
         </Button>

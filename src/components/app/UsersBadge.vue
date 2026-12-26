@@ -2,7 +2,8 @@
 import type { User } from "@/types/user";
 import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
-import { Button, Image, InputText } from "primevue";
+import { Button, InputText } from "primevue";
+import AvatarImage from "./AvatarImage.vue";
 import { nextTick, ref, watch } from "vue";
 
 interface UserBadgeProps {
@@ -77,7 +78,7 @@ watch(
           class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
         >
           <!-- <Icon icon="ion:people" class="size-6" /> -->
-          <Image :src="user?.avatar" :alt="`avatar-${user?.username}`" />
+          <AvatarImage :src="user?.avatar" :alt="`avatar-${user?.username}`" />
         </div>
         <div class="flex items-center">
           <div class="overflow-hidden max-w-80">

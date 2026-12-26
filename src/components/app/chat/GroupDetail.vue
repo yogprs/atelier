@@ -6,6 +6,7 @@ import type { ApiResponse } from "@/types/general";
 import type { RoomMember } from "@/types/room";
 import type { User } from "@/types/user";
 import { Icon } from "@iconify/vue";
+import AvatarImage from "../AvatarImage.vue";
 import dayjs from "dayjs";
 import { Button, InputText, useConfirm, useToast } from "primevue";
 import { computed, ref, watch } from "vue";
@@ -442,15 +443,7 @@ watch(
         @click="openFilePicker"
         class="w-48 h-48 rounded-full overflow-hidden mb-5 bg-neutral-bg shrink-0 relative group cursor-pointer"
       >
-        <img
-          v-if="previewImage"
-          :src="previewImage"
-          alt="Group Avatar"
-          class="w-full h-full object-cover"
-        />
-        <div v-else class="w-full h-full flex items-center justify-center">
-          <Icon icon="carbon:group" class="text-7xl" />
-        </div>
+        <AvatarImage :src="previewImage" alt="Group Avatar" kind="group" />
         <div
           class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center transition-all"
         >
@@ -748,17 +741,10 @@ watch(
             <div
               class="w-10 h-10 rounded-full overflow-hidden bg-neutral-bg shrink-0"
             >
-              <img
-                v-if="member.avatar_url"
+              <AvatarImage
                 :src="member.avatar_url"
-                class="w-full h-full object-cover"
+                :alt="`avatar-${member.username}`"
               />
-              <div
-                v-else
-                class="w-full h-full flex items-center justify-center"
-              >
-                <Icon icon="carbon:user-avatar-filled" class="text-2xl" />
-              </div>
             </div>
             <div class="flex-1 min-w-0 flex flex-col items-start">
               <div

@@ -2,6 +2,7 @@
 import { ref, watch, onMounted } from "vue";
 import { Dialog, Button, InputText, Textarea, useToast } from "primevue";
 import { Icon } from "@iconify/vue";
+import AvatarImage from "./AvatarImage.vue";
 import apiClient, { getErrorReason } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
@@ -141,18 +142,7 @@ onMounted(() => {
           class="relative w-28 h-28 rounded-full overflow-hidden border-4 border-neutral-50 shadow-sm group cursor-pointer hover:border-primary-100 transition-colors duration-300"
           @click="triggerFileInput"
         >
-          <img
-            v-if="avatarPreview"
-            :src="avatarPreview"
-            alt="Avatar"
-            class="w-full h-full object-cover"
-          />
-          <div
-            v-else
-            class="w-full h-full bg-neutral-100 flex items-center justify-center"
-          >
-            <Icon icon="lucide:user" class="size-12 text-neutral-400" />
-          </div>
+          <AvatarImage :src="avatarPreview" alt="Avatar" />
 
           <!-- Hover Overlay -->
           <div

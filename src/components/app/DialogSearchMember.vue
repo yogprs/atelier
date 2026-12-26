@@ -3,7 +3,8 @@ import { useRoomStore } from "@/stores/room";
 import type { RoomMember } from "@/types/room";
 import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
-import { Button, Image, InputGroup, InputText } from "primevue";
+import { Button, InputGroup, InputText } from "primevue";
+import AvatarImage from "./AvatarImage.vue";
 import { computed, ref, Teleport, Transition, watch } from "vue";
 
 interface Props {
@@ -191,7 +192,7 @@ watch(
                         class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
                       >
                         <!-- <Icon icon="ion:people" class="size-6" /> -->
-                        <Image
+                        <AvatarImage
                           :src="member.avatar_url"
                           :alt="`avatar-${member.username}`"
                         />

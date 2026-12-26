@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
+import AvatarImage from "./AvatarImage.vue";
 import ImageCropper from "./ImageCropper.vue";
 import { Icon } from "@iconify/vue";
 import { Button, InputText, Message, ToggleSwitch } from "primevue";
@@ -114,15 +115,7 @@ const createGroup = async (body: BodyCreateGroup): Promise<void> => {
         @click="openFilePicker"
         class="w-48 h-48 rounded-full overflow-hidden mb-5 bg-neutral-border shrink-0 relative group cursor-pointer"
       >
-        <img
-          v-if="previewImage"
-          :src="previewImage"
-          alt="Group Avatar"
-          class="w-full h-full object-cover"
-        />
-        <div v-else class="w-full h-full flex items-center justify-center">
-          <Icon icon="carbon:group" class="text-7xl" />
-        </div>
+        <AvatarImage :src="previewImage" alt="Group Avatar" kind="group" />
         <div
           class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center transition-all"
         >
