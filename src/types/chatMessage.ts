@@ -16,7 +16,8 @@ export type RoomDetailHeader = Pick<
 
 export type UserDetailHeader = Pick<User, "id" | "username" | "avatar">;
 
-export type MessageType = "system" | "text" | "image" | "file";
+/** `mixed` is a message with both images and other files. */
+export type MessageType = "system" | "text" | "image" | "file" | "mixed";
 
 export interface ChatHeaderProps {
   data: RoomDetailHeader | UserDetailHeader;
@@ -34,6 +35,10 @@ export interface Message {
   client_message_id?: string;
   /** Only on messages that the server has not stored. */
   status?: "sending" | "failed";
+  /** The files behind `attachments`, also only before the server has them. */
+  files?: File[];
+  /** Why sending failed, when trying again will not simply help. */
+  error?: string;
 }
 
 export interface PendingMessage {

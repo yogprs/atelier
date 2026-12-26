@@ -26,7 +26,7 @@ let initPromise: Promise<void> | null = null;
 function resetUserState(): void {
   useWebSocketStore().disconnect();
   useRoomStore().$reset();
-  useOutboxStore().$reset();
+  useOutboxStore().clear();
 }
 
 export const useAuthStore = defineStore("auth", {

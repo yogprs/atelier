@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type { Message, ChatMessageProps } from "@/types/chatMessage";
+import type {
+  ChatMessageProps,
+  Message,
+  MessageType,
+} from "@/types/chatMessage";
 import apiClient from "@/lib/apiClient";
 import type { RoomMessage } from "@/types/room";
 import { formatDate, formatTime } from "@/utils/dateFormat";
@@ -9,7 +13,6 @@ import type { ApiResponse } from "@/types/general";
 import { toTitleCase } from "@/utils/stringFormat";
 import {
   Button,
-  Image,
   InputGroup,
   InputText,
   ProgressSpinner,
@@ -20,7 +23,9 @@ import { Icon } from "@iconify/vue";
 import { useWebSocketStore } from "@/stores/websocket";
 import { Form } from "@primevue/forms";
 import type { CheckDirect } from "@/types/direct";
-import { useOutboxStore } from "@/stores/outbox";
+import { NEW_CHAT_NEEDS_TEXT, useOutboxStore } from "@/stores/outbox";
+import { MAX_FILE_SIZE, MAX_FILES } from "@/services/upload/uploadService";
+import MessageAttachments from "./chat/MessageAttachments.vue";
 
 const toast = useToast();
 const auth = useAuthStore();
@@ -29,6 +34,8 @@ const websocket = useWebSocketStore();
 
 const props = defineProps<ChatMessageProps>();
 const roomId = ref<string | null>(props.idRoom || null);
+/** True once the server said that this direct chat has no room yet. */
+const isNewChat = ref<boolean>(false);
 const pageLimit = ref<number>(40);
 /** Messages stored on the server, oldest first. */
 const messages = ref<Message[]>([]);
@@ -49,7 +56,6 @@ const visibleMessages = computed<Message[]>(() => {
 });
 const nextCursor = ref<string | null>();
 const hasMore = ref<boolean>(false);
-const loadingMessage = ref<boolean>(true);
 const selectedMessageIds = ref<string[]>();
 const scrollMessage = ref<any>(null);
 // Kept per chat, so text typed for one person never shows up in another chat.
@@ -93,10 +99,7 @@ const handleScroll = async (event: Event) => {
     nextCursor.value &&
     !loadingMore.value
   ) {
-    await fetchMessage(
-      `&next_cursor=${encodeURIComponent(nextCursor.value)}`,
-      true,
-    );
+    await loadOlderMessages();
   }
 };
 
@@ -127,12 +130,35 @@ const openDocumentPicker = () => {
 
 const pendingImagePreviews = ref<string[]>([]);
 
+/** The chosen files that can still be added to the message. */
+const acceptFiles = (files: FileList): File[] => {
+  const small = Array.from(files).filter((f) => f.size <= MAX_FILE_SIZE);
+  const space =
+    MAX_FILES - pendingImages.value.length - pendingFiles.value.length;
+
+  if (small.length < files.length) {
+    toast.add({
+      severity: "warn",
+      summary: `Files can be up to ${MAX_FILE_SIZE / 1024 / 1024} MB each.`,
+      life: 5000,
+    });
+  }
+  if (small.length > space) {
+    toast.add({
+      severity: "warn",
+      summary: `A message can have up to ${MAX_FILES} files.`,
+      life: 5000,
+    });
+  }
+  return small.slice(0, space);
+};
+
 const onSelectImages = (event: Event) => {
   const input = event.target as HTMLInputElement;
 
   if (!input.files) return;
 
-  const newFiles = Array.from(input.files);
+  const newFiles = acceptFiles(input.files);
 
   // Append to existing pending (tidak replace)
   pendingImages.value = [...pendingImages.value, ...newFiles];
@@ -149,7 +175,7 @@ const onSelectDocuments = (event: Event) => {
 
   if (!input.files) return;
 
-  const newFiles = Array.from(input.files);
+  const newFiles = acceptFiles(input.files);
 
   // Append to existing pending (tidak replace)
   pendingFiles.value = [...pendingFiles.value, ...newFiles];
@@ -206,18 +232,15 @@ const toggleAttachment = (event: MouseEvent) => {
   visibleAttachment.value = !visibleAttachment.value;
 };
 
-const handleSendMessage = async () => {
-  const hasAttachments =
-    pendingImages.value.length > 0 || pendingFiles.value.length > 0;
-
-  // Attachments need a room, which the first text message creates.
-  if (hasAttachments && roomId.value) return await sendAttachments();
-  sendText();
-};
-
-const sendText = () => {
+const handleSendMessage = () => {
   const content = messageModel.value ?? "";
-  if (!content.trim()) return;
+  const files = [...pendingImages.value, ...pendingFiles.value];
+  if (!content.trim() && files.length === 0) return;
+
+  if (files.length > 0 && !content.trim() && isNewChat.value && !roomId.value) {
+    toast.add({ severity: "warn", summary: NEW_CHAT_NEEDS_TEXT, life: 5000 });
+    return;
+  }
 
   outbox.send({
     conversation: props.conversation,
@@ -225,9 +248,11 @@ const sendText = () => {
     targetUserId: props.idUser,
     senderId: auth.user?.user_id ?? "",
     senderName: auth.user?.username ?? "",
-    content,
+    content: files.length > 0 ? content.trim() : content,
+    files,
   });
   messageModel.value = "";
+  clearAllPending();
   scrollToDown();
 };
 
@@ -244,116 +269,32 @@ const scrollToDown = async () => {
   showScrollToBottom.value = false;
 };
 
-const sendAttachments = async () => {
-  const hasText = messageModel.value && messageModel.value?.trim().length > 0;
-  const hasImages = pendingImages.value && pendingImages.value?.length > 0;
-  const hasFiles = pendingFiles.value && pendingFiles.value?.length > 0;
+const loadOlderMessages = async () => {
+  if (!roomId.value || !nextCursor.value) return;
 
-  const now = new Date().toISOString();
-
-  // Kirim gambar (optimistic update)
-  if (hasImages) {
-    if (!hasImages) return;
-    const content = hasText ? messageModel.value?.trim() : undefined;
-    const attachments = [...pendingImagePreviews.value];
-
-    const optimisticMessage: Message = {
-      id: `temp-image-${Date.now()}`,
-      room_id: roomId.value as string,
-      sender_id: auth.session?.user?.user_id ?? "",
-      sender_name: auth.session?.user?.username ?? "",
-      content: content as string,
-      // content: content || `🖼️ ${pendingImages.value?.length} image(s)`,
-      message_type: "image",
-      timestamp: now,
-      attachments: attachments,
-    };
-
-    messages.value = [...(messages.value ?? []), optimisticMessage];
-
-    const imagesToUpload = [...pendingImages.value];
-    const textContent = messageModel.value as string;
-
-    // Clear pending sebelum upload
-    clearAllPending();
-    messageModel.value = null;
-
-    await uploadImage(roomId.value as string, imagesToUpload, textContent);
-  } else if (hasFiles) {
-    if (!hasFiles) return;
-    // Optimistic message untuk file
-    const fileNames = pendingFiles.value.map((f) => f.name).join(", ");
-    const optimisticFileMessage: Message = {
-      id: `temp-file-${Date.now()}`,
-      room_id: roomId.value as string,
-      sender_id: auth.session?.user?.user_id ?? "",
-      sender_name: auth.session?.user?.username ?? "",
-      content: `📎 ${fileNames}`,
-      message_type: "file",
-      timestamp: now,
-    };
-
-    messages.value = [...(messages.value ?? []), optimisticFileMessage];
-
-    const filesToUpload = [...pendingFiles.value];
-    const textContent = messageModel.value as string;
-
-    // Clear pending sebelum upload
-    clearAllPending();
-    messageModel.value = null;
-
-    await uploadFiles(roomId.value as string, filesToUpload, textContent);
-  }
-
-  scrollToDown();
-};
-
-const fetchMessage = async (additionalParams?: string, isLoadMore = false) => {
-  if (!roomId.value) return;
-
-  if (isLoadMore) {
-    loadingMore.value = true;
-  } else {
-    loadingMessage.value = true;
-  }
+  loadingMore.value = true;
 
   try {
-    const endpoint = `/message/${roomId.value}?limit=${pageLimit.value}${
-      additionalParams ?? ""
-    }`;
+    const response = await apiClient.get<ApiResponse<RoomMessage>>(
+      `/message/${roomId.value}?limit=${pageLimit.value}&next_cursor=${encodeURIComponent(nextCursor.value)}`,
+    );
 
-    const response = await apiClient.get<ApiResponse<RoomMessage>>(endpoint);
-
-    const olderMessages = response.data?.messages
-      ? response.data?.messages?.reverse()
-      : [];
+    const olderMessages = response.data?.messages?.reverse() ?? [];
 
     nextCursor.value = response.data?.next_cursor;
     hasMore.value = response.data?.has_more ?? false;
 
-    if (!isLoadMore) {
-      messages.value = olderMessages;
+    const el = scrollMessage.value;
+    const previousHeight = el.scrollHeight;
 
-      await nextTick();
+    messages.value = [...olderMessages, ...messages.value];
 
-      scrollToDown();
-    } else {
-      const el = scrollMessage.value;
+    await nextTick();
 
-      const previousHeight = el.scrollHeight;
-
-      messages.value = [...olderMessages, ...(messages.value ?? [])];
-
-      await nextTick();
-
-      const newHeight = el.scrollHeight;
-
-      el.scrollTop += newHeight - previousHeight;
-    }
+    el.scrollTop += el.scrollHeight - previousHeight;
   } catch (error) {
     console.error(error);
   } finally {
-    loadingMessage.value = false;
     loadingMore.value = false;
   }
 };
@@ -385,17 +326,7 @@ const syncMessages = async () => {
     const latestIds = new Set(latest.map((m) => m.id));
     const newest = Date.parse(latest.at(-1)?.timestamp ?? "") || 0;
     const current = messages.value;
-    const isTemp = (m: Message) => m.id.startsWith("temp-");
-
-    // Local bubbles that the server has not stored.
-    const unsaved = current.filter(
-      (m) =>
-        isTemp(m) &&
-        !latest.some(
-          (l) => l.sender_id === m.sender_id && l.content === m.content,
-        ),
-    );
-    const others = current.filter((m) => !isTemp(m) && !latestIds.has(m.id));
+    const others = current.filter((m) => !latestIds.has(m.id));
     const arrived = others.filter((m) => Date.parse(m.timestamp) > newest);
 
     let history: Message[] = [];
@@ -412,7 +343,7 @@ const syncMessages = async () => {
     const wasAtBottom =
       !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100;
 
-    messages.value = [...history, ...latest, ...arrived, ...unsaved];
+    messages.value = [...history, ...latest, ...arrived];
     isLoaded.value = true;
 
     if (wasAtBottom) scrollToDown();
@@ -429,6 +360,7 @@ const findDirectRoom = async () => {
     );
 
     roomId.value ??= response.data?.id || null;
+    isNewChat.value = !roomId.value;
   } catch (error) {
     console.error(error);
   }
@@ -446,54 +378,6 @@ const adoptRoom = (id: string) => {
   syncMessages();
 };
 
-const uploadImage = async (room: string, images: File[], content?: string) => {
-  try {
-    const formData = new FormData();
-    formData.append("room_id", room);
-
-    images.forEach((image) => {
-      formData.append("images", image);
-    });
-
-    if (content) {
-      formData.append("content", content);
-    }
-
-    await apiClient.post("/message/upload", formData);
-    await fetchMessage();
-  } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: "error",
-      summary: "Gagal mengunggah gambar.",
-    });
-  }
-};
-
-const uploadFiles = async (room: string, files: File[], content?: string) => {
-  try {
-    const formData = new FormData();
-    formData.append("room_id", room);
-
-    files.forEach((file) => {
-      formData.append("files", file);
-    });
-
-    if (content) {
-      formData.append("content", content);
-    }
-
-    await apiClient.post("/message/upload", formData);
-    await fetchMessage();
-  } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: "error",
-      summary: "Gagal mengunggah file.",
-    });
-  }
-};
-
 // This component is created again for every conversation, so a late response can
 // only reach the chat that asked for it.
 load();
@@ -508,9 +392,20 @@ watch(
 watch(
   () => outbox.delivered.length,
   () => {
-    for (const message of outbox.takeDelivered(props.conversation)) {
+    for (const { message, rejected } of outbox.takeDelivered(
+      props.conversation,
+    )) {
       insertMessage(message);
       adoptRoom(message.room_id);
+
+      if (rejected.length > 0) {
+        toast.add({
+          severity: "warn",
+          summary: "Some files were not sent.",
+          detail: rejected.join(", "),
+          life: 8000,
+        });
+      }
     }
   },
   {
@@ -587,11 +482,12 @@ watch(
       (msg.type === "text" ||
         msg.type === "image" ||
         msg.type === "file" ||
+        msg.type === "mixed" ||
         msg.type === "message");
 
     if (isChatMessage) {
       const resolvedType =
-        msg.type === "image" ? "image" : msg.type === "file" ? "file" : "text";
+        msg.type === "message" ? "text" : (msg.type as MessageType);
 
       const incomingMessage: Message = {
         id: msg.message_id || `ws-${Date.now()}`,
@@ -601,33 +497,17 @@ watch(
         content: msg.body || "",
         message_type: resolvedType,
         timestamp: new Date(msg.timestamp || Date.now()).toISOString(),
+        attachments: msg.attachments,
       };
 
-      const existingIndex = messages.value.findIndex(
-        (m) =>
-          m.id === incomingMessage.id ||
-          (m.id.startsWith("temp-image-") &&
-            m.sender_name === incomingMessage.sender_name &&
-            m.room_id === incomingMessage.room_id) ||
-          (m.id.startsWith("temp-file-") &&
-            m.sender_name === incomingMessage.sender_name &&
-            m.room_id === incomingMessage.room_id),
-      );
+      const isKnown = messages.value.some((m) => m.id === incomingMessage.id);
+      // Measured before the message is shown, because photos are tall.
+      const el = scrollMessage.value;
+      const distanceFromBottom =
+        el.scrollHeight - el.scrollTop - el.clientHeight;
+      insertMessage(incomingMessage);
 
-      if (existingIndex !== -1) {
-        const updatedMessages = [...messages.value];
-        updatedMessages[existingIndex] = incomingMessage;
-        messages.value = updatedMessages;
-      } else {
-        insertMessage(incomingMessage);
-
-        await nextTick();
-
-        const el = scrollMessage.value;
-
-        const distanceFromBottom =
-          el.scrollHeight - el.scrollTop - el.clientHeight;
-
+      if (!isKnown) {
         if (distanceFromBottom < 100) {
           scrollToDown();
         } else {
@@ -653,6 +533,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   scrollMessage.value?.removeEventListener("scroll", handleScroll);
+  clearAllPending();
 });
 </script>
 
@@ -722,28 +603,9 @@ onUnmounted(() => {
           >
             <!-- @click="toggleMessageSelection(message?.id)" -->
             <div
-              v-if="message?.message_type === 'file'"
-              @contextmenu.prevent="toggleMessageSelection(message?.id)"
-              :class="`max-w-[80%] min-w-30 px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
-            >
-              <div v-if="message?.sender_id !== auth?.user?.user_id">
-                <span class="text-xs font-semibold text-neutral-textMain">
-                  {{ message?.sender_name }}
-                </span>
-              </div>
-
-              <div>
-                <!-- Content File -->
-                <span
-                  :class="`text-xs ${message?.sender_id === auth?.user?.user_id ? 'text-white' : 'text-primary-base'}`"
-                >
-                  {{ message?.content?.replace("📎 ", "") || "File" }}
-                </span>
-              </div>
-            </div>
-            <div
-              v-else-if="
-                message?.message_type === 'image' && message?.attachments
+              v-if="
+                message?.message_type !== 'system' &&
+                (message?.content || message?.attachments?.length)
               "
               @contextmenu.prevent="toggleMessageSelection(message?.id)"
               :class="`max-w-[80%] min-w-30 px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
@@ -753,69 +615,16 @@ onUnmounted(() => {
                   {{ message?.sender_name }}
                 </span>
               </div>
-
-              <div>
-                <!-- Content Image -->
-                <div
-                  :class="`${message?.attachments?.length > 1 ? 'grid grid-cols-2' : 'grid grid-cols-1'} gap-1 rounded-xl overflow-hidden py-2 relative`"
-                >
-                  <div
-                    v-if="message?.attachments?.length > 0"
-                    v-for="(image, index) in message?.attachments?.slice(0, 4)"
-                    :key="index"
-                    :class="`${message?.attachments?.length > 1 ? 'w-25! h-25! rounded-lg!' : 'w-45! h-45! rounded-xl!'}`"
-                  >
-                    <Image
-                      :src="image"
-                      :alt="image"
-                      preview
-                      :pt="{
-                        root: {
-                          class: 'w-full h-full',
-                        },
-                        image: {
-                          class: 'w-full h-full object-cover',
-                        },
-                      }"
-                    />
-                  </div>
-                  <div
-                    v-if="message?.attachments?.length > 4"
-                    class="absolute right-0 bottom-0 w-25 h-25 rounded-lg flex flex-col justify-center items-center bg-[#00000080]"
-                  >
-                    <span class="text-sm font-semibold text-white">
-                      + {{ message?.attachments?.length - 4 }}
-                    </span>
-                  </div>
-                </div>
-                <!-- Content Message -->
-                <p
-                  v-if="message?.content"
-                  :class="`text-xs ${message?.sender_id === auth?.user?.user_id ? 'text-white' : 'text-primary-base'}`"
-                >
-                  {{ message?.content }}
-                </p>
-                <div class="flex flex-col items-end mt-px">
-                  <span
-                    :class="`text-[10px] ${message?.sender_id === auth?.user?.user_id ? 'text-[#ffffff99]' : 'text-neutral-textMuted'}`"
-                  >
-                    {{ formatTime(message?.timestamp) }}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div
-              v-else-if="message?.content && message?.message_type !== 'system'"
-              @contextmenu.prevent="toggleMessageSelection(message?.id)"
-              :class="`max-w-[80%] min-w-30 px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
-            >
-              <div v-if="message?.sender_id !== auth?.user?.user_id">
-                <span class="text-xs font-semibold text-neutral-textMain">
-                  {{ message?.sender_name }}
-                </span>
-              </div>
+              <MessageAttachments
+                v-if="message?.attachments?.length"
+                :attachments="message.attachments"
+                :type="message.message_type"
+                :files="message.files"
+                :own="message.sender_id === auth?.user?.user_id"
+              />
               <!-- Content Message -->
               <p
+                v-if="message?.content"
                 :class="`text-xs ${message?.sender_id === auth?.user?.user_id ? 'text-white pt-2' : 'text-primary-base'}`"
               >
                 {{ message?.content }}
@@ -833,14 +642,26 @@ onUnmounted(() => {
                 </span>
               </div>
             </div>
-            <button
+            <div
               v-if="message?.status === 'failed'"
-              type="button"
-              class="mt-1 text-xs font-medium text-error cursor-pointer hover:underline"
-              @click="outbox.retry(message.id)"
+              class="mt-1 flex flex-wrap justify-end gap-x-3 text-xs font-medium text-error"
             >
-              Not sent. Try again
-            </button>
+              <span v-if="message.error">{{ message.error }}</span>
+              <button
+                type="button"
+                class="cursor-pointer hover:underline"
+                @click="outbox.retry(message.id)"
+              >
+                Not sent. Try again
+              </button>
+              <button
+                type="button"
+                class="cursor-pointer hover:underline"
+                @click="outbox.discard(message.id)"
+              >
+                Remove
+              </button>
+            </div>
           </div>
         </div>
       </div>
