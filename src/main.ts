@@ -6,6 +6,7 @@ import { useAuthStore } from "./stores/auth";
 import router from "./router";
 import PrimeVue from "primevue/config";
 import ToastService from "primevue/toastservice";
+import ConfirmationService from "primevue/confirmationservice";
 import AppPreset from "./presets";
 import Tooltip from "primevue/tooltip";
 
@@ -14,6 +15,7 @@ const pinia = createPinia();
 
 app.use(pinia);
 app.use(ToastService);
+app.use(ConfirmationService);
 app.use(PrimeVue, {
   theme: {
     preset: AppPreset,

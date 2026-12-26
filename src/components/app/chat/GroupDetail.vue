@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import apiClient from "@/lib/apiClient";
+import apiClient, { getErrorReason } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
 import { useRoomStore } from "@/stores/room";
 import type { ApiResponse } from "@/types/general";
@@ -7,11 +7,17 @@ import type { RoomMember } from "@/types/room";
 import type { User } from "@/types/user";
 import { Icon } from "@iconify/vue";
 import dayjs from "dayjs";
-import { Button, InputText, useToast } from "primevue";
+import { Button, InputText, useConfirm, useToast } from "primevue";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import ImageCropper from "@/components/app/ImageCropper.vue";
 import DialogSearchMember from "../DialogSearchMember.vue";
+
+interface MenuItem {
+  label: string;
+  icon: string;
+  action: () => void;
+}
 
 const MENU_WIDTH = 240;
 const MENU_HEIGHT = 180;
@@ -25,6 +31,7 @@ const props = defineProps<{
 const emit = defineEmits(["close"]);
 
 const toast = useToast();
+const confirm = useConfirm();
 
 const auth = useAuthStore();
 const roomStore = useRoomStore();
@@ -53,13 +60,7 @@ const menuPosition = ref({
   y: 0,
 });
 
-const items = ref<
-  {
-    label: string;
-    icon?: string;
-    action?: () => void;
-  }[]
->();
+const items = ref<MenuItem[]>([]);
 
 const groupMembers = computed(() => {
   const userId = auth.session?.user?.user_id;
@@ -99,82 +100,59 @@ const getUsername = (user: { id: string; username: string }) => {
   return user?.id === auth.session?.user?.user_id ? "you" : user?.username;
 };
 
-const toggleContextMember = (event: MouseEvent, member: RoomMember) => {
-  event.preventDefault();
-  event.stopPropagation();
-  const memberIsAuthor = roomStore.roomDetail?.created_by === member.user_id;
-  if (member.user_id === auth.session?.user?.user_id || memberIsAuthor) return;
+/**
+ * What the signed-in user may do to a member. The server lets only the owner
+ * change an admin, hands ownership only to an admin and never removes one.
+ */
+const getMemberActions = (member: RoomMember): MenuItem[] => {
+  const userId = auth.session?.user?.user_id;
+  const ownerId = roomStore.roomDetail?.created_by;
 
-  if (!isSessionAdmin.value) return;
+  if (
+    !isSessionAdmin.value ||
+    member.user_id === userId ||
+    member.user_id === ownerId
+  ) {
+    return [];
+  }
 
-  const isOwner =
-    roomStore.roomDetail?.created_by === auth.session?.user?.user_id;
-
-  let menuItems = [] as {
-    label: string;
-    icon?: string;
-    action?: () => void;
-  }[];
-
-  if (isOwner) {
-    menuItems = [
+  if (member.role !== "admin") {
+    return [
       {
-        label: "Promote to owner group",
-        icon: "material-symbols:crown-outline",
-      },
-      {
-        label:
-          member.role === "admin" ? "Demote to member" : "Promote to admin",
-        icon:
-          member.role === "admin"
-            ? "mdi:user-remove-outline"
-            : "mdi:user-check-outline",
-        action: async () => {
-          if (member.role === "admin") {
-            await demote(member.user_id);
-            return;
-          }
-          promote(member.user_id);
-          return;
-        },
+        label: "Promote to admin",
+        icon: "mdi:user-check-outline",
+        action: () => promote(member.user_id),
       },
       {
         label: "Remove from group",
         icon: "material-symbols:remove",
-        action: async () => {
-          await removeMemberGroup(member.user_id);
-        },
-      },
-    ];
-  } else {
-    menuItems = [
-      {
-        label:
-          member.role === "admin" ? "Demote to member" : "Promote to admin",
-        icon:
-          member.role === "admin"
-            ? "mdi:user-remove-outline"
-            : "mdi:user-check-outline",
-        action: async () => {
-          if (member.role === "admin") {
-            await demote(member.user_id);
-            return;
-          }
-          promote(member.user_id);
-          return;
-        },
-      },
-      {
-        label: "Remove from group",
-        icon: "material-symbols:remove",
-        action: async () => {
-          await removeMemberGroup(member.user_id);
-        },
+        action: () => confirmRemove(member),
       },
     ];
   }
 
-  items.value = menuItems;
+  if (userId !== ownerId) return [];
+
+  return [
+    {
+      label: "Promote to owner group",
+      icon: "material-symbols:crown-outline",
+      action: () => confirmTransfer(member),
+    },
+    {
+      label: "Demote to member",
+      icon: "mdi:user-remove-outline",
+      action: () => demote(member.user_id),
+    },
+  ];
+};
+
+const toggleContextMember = (event: MouseEvent, member: RoomMember) => {
+  event.preventDefault();
+  event.stopPropagation();
+
+  items.value = getMemberActions(member);
+  if (!items.value.length) return;
 
   let x = event.clientX;
   let y = event.clientY;
@@ -258,6 +236,16 @@ const setSaveInput = async (type: "desc" | "name") => {
 //   }
 // };
 
+const showError = (summary: string, error: unknown) => {
+  console.error(error);
+  toast.add({
+    severity: "error",
+    summary,
+    detail: getErrorReason(error),
+    life: 5000,
+  });
+};
+
 const promote = async (memberId: string) => {
   try {
     if (!memberId) return;
@@ -268,11 +256,7 @@ const promote = async (memberId: string) => {
     roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
     getUser();
   } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: "error",
-      summary: "Failed to promote to admin on group.",
-    });
+    showError("Failed to promote to admin on group.", error);
   }
 };
 
@@ -286,11 +270,7 @@ const demote = async (memberId: string) => {
     roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
     getUser();
   } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: "error",
-      summary: "Failed to demote to member on group.",
-    });
+    showError("Failed to demote to member on group.", error);
   }
 };
 
@@ -306,16 +286,66 @@ const getUser = async () => {
   }
 };
 
-const removeMemberGroup = async (memberId: string) => {
+const removeMember = async (memberId: string) => {
   try {
-    console.log(memberId);
-  } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: "error",
-      summary: "Failed to leave group.",
+    await apiClient.del(`/members/${roomStore.roomDetail?.id}/remove`, {
+      body: { members: [memberId] },
     });
+    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
+  } catch (error) {
+    showError("Failed to remove from group.", error);
   }
+};
+
+const transferOwnership = async (memberId: string) => {
+  try {
+    await apiClient.patch(`/members/transfer/${roomStore.roomDetail?.id}`, {
+      target_user_id: memberId,
+    });
+    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
+  } catch (error) {
+    showError("Failed to promote to owner group.", error);
+  }
+};
+
+/** Neither of these can be undone from here, so Enter must not accept. */
+const askFirst = (
+  header: string,
+  message: string,
+  acceptLabel: string,
+  accept: () => void,
+) => {
+  confirm.require({
+    header,
+    message,
+    accept,
+    defaultFocus: "reject",
+    rejectProps: {
+      label: "Cancel",
+      severity: "secondary",
+      text: true,
+      class: "text-neutral-600!",
+    },
+    acceptProps: { label: acceptLabel, severity: "danger" },
+  });
+};
+
+const confirmRemove = (member: RoomMember) => {
+  askFirst(
+    "Remove from group",
+    `Remove ${member.username} from this group?`,
+    "Remove",
+    () => removeMember(member.user_id),
+  );
+};
+
+const confirmTransfer = (member: RoomMember) => {
+  askFirst(
+    "Promote to owner group",
+    `Make ${member.username} the owner? You will become an ordinary member and cannot undo this.`,
+    "Make owner",
+    () => transferOwnership(member.user_id),
+  );
 };
 
 const uploadAvatar = async (file: File) => {
@@ -356,11 +386,7 @@ const leaveGroup = async () => {
     await apiClient.del(`/members/${roomStore.roomDetail?.id}/leave`);
     roomStore.setUpdated(true, "leave");
   } catch (error) {
-    console.error(error);
-    toast.add({
-      severity: "error",
-      summary: "Failed to leave group.",
-    });
+    showError("Failed to leave group.", error);
   }
 };
 
@@ -764,11 +790,7 @@ watch(
               <span class="text-xs text-neutral-white py-1 px-2">Admin</span>
             </div>
             <span
-              v-if="
-                member.user_id !== auth.session?.user?.user_id &&
-                isSessionAdmin &&
-                roomStore.roomDetail?.created_by !== member.user_id
-              "
+              v-if="getMemberActions(member).length"
               @click.stop="toggleContextMember($event, member)"
               class="hidden group-hover:block transition-all"
             >
@@ -863,12 +885,12 @@ watch(
         v-for="item in items"
         :key="item.label"
         @click="
-          item.action?.();
+          item.action();
           visibleMenu = false;
         "
         class="w-full px-4 py-2 flex items-center gap-3 hover:bg-neutral-100 text-left cursor-pointer"
       >
-        <Icon v-if="item.icon" :icon="item.icon" class="text-lg" />
+        <Icon :icon="item.icon" class="text-lg" />
 
         <span>{{ item.label }}</span>
       </button>

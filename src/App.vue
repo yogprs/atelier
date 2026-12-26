@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Toast } from "primevue";
+import { ConfirmDialog, Toast } from "primevue";
 import { useAuthStore } from "./stores/auth";
 import { onMounted } from "vue";
 import { useWebSocketStore } from "./stores/websocket";
@@ -22,4 +22,10 @@ onMounted(async () => {
 <template>
   <RouterView />
   <Toast />
+  <ConfirmDialog
+    :style="{ width: '400px' }"
+    :pt="{
+      root: 'bg-white! rounded-2xl! shadow-2xl! border border-neutral-100! text-black!',
+    }"
+  />
 </template>
