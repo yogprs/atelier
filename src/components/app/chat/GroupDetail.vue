@@ -9,7 +9,7 @@ import { Icon } from "@iconify/vue";
 import AvatarImage from "../AvatarImage.vue";
 import dayjs from "dayjs";
 import { Button, InputText, useConfirm, useToast } from "primevue";
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import ImageCropper from "@/components/app/ImageCropper.vue";
 import DialogSearchMember from "../DialogSearchMember.vue";
@@ -49,8 +49,6 @@ const fileInput = ref<HTMLInputElement | null>(null);
 
 const selectedFile = ref<File | null>(null);
 
-const previewImage = ref<string | null>();
-
 const showCropper = ref<boolean>(false);
 const cropImage = ref<string>("");
 const showSearchMember = ref<boolean>(false);
@@ -66,7 +64,7 @@ const items = ref<MenuItem[]>([]);
 const groupMembers = computed(() => {
   const userId = auth.session?.user?.user_id;
   const members = roomStore.roomDetail?.members
-    ? [...roomStore.roomDetail.members].slice(0, 10).sort((a, b) => {
+    ? [...roomStore.roomDetail.members].sort((a, b) => {
         // 1. User login first
         if (a.user_id === userId && b.user_id !== userId) return -1;
         if (a.user_id !== userId && b.user_id === userId) return 1;
@@ -80,7 +78,7 @@ const groupMembers = computed(() => {
       })
     : [];
 
-  return members;
+  return members.slice(0, 10);
 });
 
 const groupAdmin = computed(() => {
@@ -195,9 +193,11 @@ const handleFileChange = (event: Event) => {
 
 const setShowInput = (type: "desc" | "name") => {
   if (type === "name") {
+    nameModel.value = roomStore.roomDetail?.name;
     showEditName.value = true;
     return;
   }
+  descriptionModel.value = roomStore.roomDetail?.description;
   showEditDescription.value = true;
 };
 
@@ -247,33 +247,31 @@ const showError = (summary: string, error: unknown) => {
   });
 };
 
-const promote = async (memberId: string) => {
+/** Change the group, then show it as the server has it now. */
+const change = async (failure: string, action: () => Promise<unknown>) => {
+  const id = props.group.id;
   try {
-    if (!memberId) return;
-    const body = {
-      target_user_id: memberId,
-    };
-    await apiClient.patch(`/members/promote/${roomStore.roomDetail?.id}`, body);
-    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
-    getUser();
+    await action();
   } catch (error) {
-    showError("Failed to promote to admin on group.", error);
+    showError(failure, error);
   }
+  // Also after a refusal, because someone else may have changed the group.
+  await roomStore.getRoomDetail(id);
 };
 
-const demote = async (memberId: string) => {
-  try {
-    if (!memberId) return;
-    const body = {
+const promote = (memberId: string) =>
+  change("Failed to promote to admin on group.", () =>
+    apiClient.patch(`/members/promote/${props.group.id}`, {
       target_user_id: memberId,
-    };
-    await apiClient.patch(`/members/demote/${roomStore.roomDetail?.id}`, body);
-    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
-    getUser();
-  } catch (error) {
-    showError("Failed to demote to member on group.", error);
-  }
-};
+    }),
+  );
+
+const demote = (memberId: string) =>
+  change("Failed to demote to member on group.", () =>
+    apiClient.patch(`/members/demote/${props.group.id}`, {
+      target_user_id: memberId,
+    }),
+  );
 
 const getUser = async () => {
   try {
@@ -287,27 +285,19 @@ const getUser = async () => {
   }
 };
 
-const removeMember = async (memberId: string) => {
-  try {
-    await apiClient.del(`/members/${roomStore.roomDetail?.id}/remove`, {
+const removeMember = (memberId: string) =>
+  change("Failed to remove from group.", () =>
+    apiClient.del(`/members/${props.group.id}/remove`, {
       body: { members: [memberId] },
-    });
-    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
-  } catch (error) {
-    showError("Failed to remove from group.", error);
-  }
-};
+    }),
+  );
 
-const transferOwnership = async (memberId: string) => {
-  try {
-    await apiClient.patch(`/members/transfer/${roomStore.roomDetail?.id}`, {
+const transferOwnership = (memberId: string) =>
+  change("Failed to promote to owner group.", () =>
+    apiClient.patch(`/members/transfer/${props.group.id}`, {
       target_user_id: memberId,
-    });
-    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
-  } catch (error) {
-    showError("Failed to promote to owner group.", error);
-  }
-};
+    }),
+  );
 
 /** Neither of these can be undone from here, so Enter must not accept. */
 const askFirst = (
@@ -350,42 +340,31 @@ const confirmTransfer = (member: RoomMember) => {
 };
 
 const uploadAvatar = async (file: File) => {
-  try {
-    const formData = new FormData();
+  const formData = new FormData();
+  formData.append("avatar", file);
 
-    formData.append("avatar", file);
-
-    const response = await apiClient.patch<ApiResponse>(
-      `/room/avatar/${roomStore.roomDetail?.id}`,
-      formData,
-    );
-
-    previewImage.value = response.data as string;
-
-    showCropper.value = false;
-
-    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
-    roomStore.setUpdated(true, "update");
-  } catch (err) {
-    console.error(err);
-  }
+  // The cropper covers the whole screen, the reason of a failure too.
+  showCropper.value = false;
+  await change("Failed to change the group picture.", () =>
+    apiClient.patch(`/room/avatar/${props.group.id}`, formData),
+  );
+  // The list of chats shows the picture too.
+  roomStore.setUpdated(true, "update");
 };
 
 const updateGroup = async (body: { name?: string; description?: string }) => {
-  try {
-    await apiClient.patch(`/room/${roomStore.roomDetail?.id}`, body);
-    roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
-    getUser();
-    roomStore.setUpdated(true, "update");
-  } catch (error) {
-    console.error(error);
-  }
+  await change("Failed to update the group.", () =>
+    apiClient.patch(`/room/${props.group.id}`, body),
+  );
+  roomStore.setUpdated(true, "update");
 };
 
 const leaveGroup = async () => {
+  const id = props.group.id;
   try {
-    await apiClient.del(`/members/${roomStore.roomDetail?.id}/leave`);
-    roomStore.setUpdated(true, "leave");
+    await apiClient.del(`/members/${id}/leave`);
+    // The server may have closed the chat already, and another one can be open.
+    if (roomStore.selectedRoom?.id === id) roomStore.setUpdated(true, "leave");
   } catch (error) {
     showError("Failed to leave group.", error);
   }
@@ -399,9 +378,6 @@ watch(
   () => props.group?.id,
   () => {
     roomStore.getRoomDetail(roomStore.roomDetail?.id as string);
-    nameModel.value = roomStore.roomDetail?.name;
-    descriptionModel.value = roomStore.roomDetail?.description;
-    previewImage.value = roomStore.roomDetail?.avatar;
   },
   {
     immediate: true,
@@ -418,6 +394,19 @@ watch(
     immediate: true,
   },
 );
+
+// Someone else can take the role away while a menu or a field is open.
+watch(isSessionAdmin, (isAdmin) => {
+  if (isAdmin) return;
+  showEditName.value = false;
+  showEditDescription.value = false;
+  showCropper.value = false;
+  visibleMenu.value = false;
+  confirm.close();
+});
+
+// The question is shown outside of this component.
+onUnmounted(() => confirm.close());
 </script>
 
 <template>
@@ -440,11 +429,17 @@ watch(
     <!-- Group Info -->
     <div class="flex flex-col items-center py-6 px-4 mb-2 shadow-sm">
       <div
-        @click="openFilePicker"
-        class="w-48 h-48 rounded-full overflow-hidden mb-5 bg-neutral-bg shrink-0 relative group cursor-pointer"
+        @click="isSessionAdmin && openFilePicker()"
+        class="w-48 h-48 rounded-full overflow-hidden mb-5 bg-neutral-bg shrink-0 relative group"
+        :class="{ 'cursor-pointer': isSessionAdmin }"
       >
-        <AvatarImage :src="previewImage" alt="Group Avatar" kind="group" />
+        <AvatarImage
+          :src="roomStore.roomDetail?.avatar"
+          alt="Group Avatar"
+          kind="group"
+        />
         <div
+          v-if="isSessionAdmin"
           class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center transition-all"
         >
           <div class="flex flex-col items-center text-white">
@@ -478,11 +473,15 @@ watch(
               }"
             />
           </div>
-          <h1 v-else class="text-2xl font-normal mb-1 ml-10 text-center">
+          <h1
+            v-else
+            class="text-2xl font-normal mb-1 text-center"
+            :class="{ 'ml-10': isSessionAdmin }"
+          >
             {{ roomStore.roomDetail?.name }}
           </h1>
         </div>
-        <div class="flex items-center pl-2">
+        <div v-if="isSessionAdmin" class="flex items-center pl-2">
           <Button
             v-if="showEditName"
             @click="setSaveInput('name')"
@@ -574,16 +573,15 @@ watch(
         </div>
         <p
           v-else
-          :class="`text-sm mb-1 truncate ${!roomStore.roomDetail?.description ? 'cursor-pointer' : 'cursor-default'}`"
+          class="text-sm mb-1 truncate cursor-default"
         >
           {{
-            roomStore.roomDetail?.description
-              ? roomStore.roomDetail?.description
-              : " Add group description"
+            roomStore.roomDetail?.description ||
+            (isSessionAdmin ? "Add group description" : "No group description")
           }}
         </p>
 
-        <div class="flex items-center pl-2">
+        <div v-if="isSessionAdmin" class="flex items-center pl-2">
           <Button
             v-if="showEditDescription"
             @click="setSaveInput('desc')"
@@ -852,34 +850,39 @@ watch(
   <DialogSearchMember
     v-model:visible="showSearchMember"
     :room-id="roomStore.roomDetail?.id as string"
+    :has-menu="(member) => getMemberActions(member).length > 0"
+    @menu="toggleContextMember"
   />
 
-  <div
-    v-if="visibleMenu"
-    class="fixed inset-0 z-999"
-    @click="visibleMenu = false"
-  >
+  <!-- In the body, or the list of all members would cover it. -->
+  <Teleport to="body">
     <div
-      class="absolute bg-white rounded-lg shadow-xl border py-1 min-w-56"
-      :style="{
-        left: `${menuPosition.x}px`,
-        top: `${menuPosition.y}px`,
-      }"
-      @click.stop
+      v-if="visibleMenu"
+      class="fixed inset-0 z-999"
+      @click="visibleMenu = false"
     >
-      <button
-        v-for="item in items"
-        :key="item.label"
-        @click="
-          item.action();
-          visibleMenu = false;
-        "
-        class="w-full px-4 py-2 flex items-center gap-3 hover:bg-neutral-100 text-left cursor-pointer"
+      <div
+        class="absolute bg-white text-black rounded-lg shadow-xl border py-1 min-w-56"
+        :style="{
+          left: `${menuPosition.x}px`,
+          top: `${menuPosition.y}px`,
+        }"
+        @click.stop
       >
-        <Icon :icon="item.icon" class="text-lg" />
+        <button
+          v-for="item in items"
+          :key="item.label"
+          @click="
+            item.action();
+            visibleMenu = false;
+          "
+          class="w-full px-4 py-2 flex items-center gap-3 hover:bg-neutral-100 text-left cursor-pointer"
+        >
+          <Icon :icon="item.icon" class="text-lg" />
 
-        <span>{{ item.label }}</span>
-      </button>
+          <span>{{ item.label }}</span>
+        </button>
+      </div>
     </div>
-  </div>
+  </Teleport>
 </template>

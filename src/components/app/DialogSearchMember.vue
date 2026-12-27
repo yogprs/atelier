@@ -10,11 +10,17 @@ import { computed, ref, Teleport, Transition, watch } from "vue";
 interface Props {
   roomId: string;
   persistent?: boolean;
+  /** Whether there is a menu for this member. */
+  hasMenu?: (member: RoomMember) => boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   persistent: false,
 });
+
+const emit = defineEmits<{
+  (e: "menu", event: MouseEvent, member: RoomMember): void;
+}>();
 
 const visible = defineModel<boolean>("visible", {
   default: false,
@@ -185,7 +191,8 @@ watch(
                 <div v-for="member in members" :key="member.user_id">
                   <Button
                     unstyled
-                    class="w-full rounded-xl hover:bg-neutral-border/50 transition-colors cursor-pointer"
+                    class="group w-full rounded-xl hover:bg-neutral-border/50 transition-colors cursor-pointer"
+                    @contextmenu.prevent="emit('menu', $event, member)"
                   >
                     <div class="relative flex items-center gap-3 px-4 py-3">
                       <div
@@ -203,6 +210,25 @@ watch(
                           {{ member.username }}
                         </p>
                         <p class="text-xs truncate">{{ member.email }}</p>
+                      </div>
+
+                      <div class="ml-auto flex shrink-0 items-center gap-2">
+                        <span
+                          v-if="member.role === 'admin'"
+                          class="rounded-xl bg-primary-light px-2 py-1 text-xs text-neutral-white"
+                        >
+                          Admin
+                        </span>
+                        <span
+                          v-if="props.hasMenu?.(member)"
+                          class="hidden group-hover:block"
+                          @click.stop="emit('menu', $event, member)"
+                        >
+                          <Icon
+                            icon="material-symbols:keyboard-arrow-down-rounded"
+                            class="size-6"
+                          />
+                        </span>
                       </div>
                     </div>
                   </Button>
