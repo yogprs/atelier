@@ -1,38 +1,14 @@
-/**
- * User information extracted from JWT claims.
- * Matches the backend's user_info structure.
- */
+/** The signed-in user, as the server names it with every session. */
 export interface UserInfo {
   user_id: string;
   email: string;
   username: string;
 }
 
-/**
- * The signed-in user. Tokens are not kept here: they change on refresh, so
- * always read them from tokenService.
- */
 export interface AuthSession {
   user: UserInfo;
-}
-
-/**
- * Auth context/store type definition.
- */
-export interface AuthContextType {
-  session: AuthSession | null;
-  loading: boolean;
-  login: (accessToken: string, refreshToken?: string) => Promise<void>;
-  logout: () => Promise<void>;
-}
-
-/**
- * Response shape from the backend's refresh endpoint.
- * Backend sends: { token: "...", refresh_token: "..." }
- */
-export interface RefreshTokenResponse {
-  token: string;
-  refresh_token: string;
+  /** When the session has to be refreshed, in the time of this device. */
+  expiresAt: number;
 }
 
 /**

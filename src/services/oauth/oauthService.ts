@@ -1,6 +1,8 @@
 import { appConfig } from "@/config";
 import apiClient, { ApiError } from "@/lib/apiClient";
-import type { OAuthExchangeResponse, OAuthProvider } from "@/types/oauth";
+import { changeSession } from "@/services/auth/refreshService";
+import type { WebSession } from "@/types/auth";
+import type { OAuthProvider } from "@/types/oauth";
 
 const OAUTH_ORIGIN = appConfig.API_ORIGIN;
 
@@ -20,16 +22,16 @@ export function startOAuth(provider: OAuthProvider): void {
 }
 
 /**
- * Exchange the one-time code returned on /auth/callback for a session.
- * The endpoint is public, so no Authorization header is attached.
+ * Exchange the one-time code returned on /auth/callback for a session. This only
+ * works in the browser that started the sign-in.
  */
-export async function exchangeOAuthCode(
-  code: string,
-): Promise<OAuthExchangeResponse> {
-  return apiClient.post<OAuthExchangeResponse>(
-    "/api/auth/exchange",
-    { code },
-    { skipAuth: true, baseURL: OAUTH_ORIGIN },
+export async function exchangeOAuthCode(code: string): Promise<WebSession> {
+  return changeSession((signal) =>
+    apiClient.post<WebSession>(
+      "/api/auth/exchange?platform=web",
+      { code },
+      { skipAuth: true, baseURL: OAUTH_ORIGIN, signal },
+    ),
   );
 }
 

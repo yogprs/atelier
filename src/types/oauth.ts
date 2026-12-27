@@ -1,12 +1,5 @@
 export type OAuthProvider = "google" | "github";
 
-/** Response from POST /api/auth/exchange. */
-export interface OAuthExchangeResponse {
-  token: string;
-  refresh_token: string;
-  user_id: string;
-}
-
 export type OAuthErrorCode =
   | "missing_code"
   | "email_not_verified"
