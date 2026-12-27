@@ -1,3 +1,5 @@
+import type { AttachmentFile } from "./chatMessage";
+
 export interface BroadcastMessage {
   room_id: string;
   type: string;
@@ -9,6 +11,7 @@ export interface BroadcastMessage {
   data?: any;
   timestamp?: number | string;
   attachments?: string[];
+  files?: AttachmentFile[];
 }
 
 export interface WsIncomingMessage {
@@ -26,6 +29,7 @@ export interface WsIncomingMessage {
   data?: WsIncomingMessage | string | null;
   timestamp?: number | string; // number for epoch, string for ISO (time.Time)
   attachments?: string[]; // `json:"attachments,omitempty"` — from MessageResponse
+  files?: AttachmentFile[]; // `json:"files,omitempty"` — from MessageResponse
 }
 
 export interface WebSocketState {

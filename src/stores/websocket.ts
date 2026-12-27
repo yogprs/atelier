@@ -109,6 +109,7 @@ export const useWebSocketStore = defineStore("websocket", {
           data: parsed,
           timestamp: parsed?.timestamp || Date.now(),
           attachments: parsed?.attachments || [],
+          files: parsed?.files,
         };
 
         this.lastMessage = msg;

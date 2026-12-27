@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MessageType } from "@/types/chatMessage";
+import type { AttachmentFile, MessageType } from "@/types/chatMessage";
 import { Icon } from "@iconify/vue";
 import { Image } from "primevue";
 import { computed, ref } from "vue";
@@ -8,8 +8,8 @@ import photoUnavailable from "@/assets/images/photo-unavailable.svg";
 const props = defineProps<{
   attachments: string[];
   type: MessageType;
-  /** The chosen files, while the message is still being sent. */
-  files?: File[];
+  /** The names and types, in the order of `attachments`. */
+  files?: AttachmentFile[];
   /** Sent by the current user, so shown on the dark bubble. */
   own: boolean;
 }>();
@@ -21,13 +21,13 @@ const showAll = ref<boolean>(false);
 /** The links that did not load. A signed link stops working after a day. */
 const failedUrls = ref<string[]>([]);
 
-/** The API only gives links, so the kind of file comes from the extension. */
+/** Without a type or name, the kind of file comes from the link. */
 const items = computed(() =>
   props.attachments.map((url, index) => {
     const file = props.files?.[index];
-    const path = file?.name ?? url.split(/[?#]/)[0];
+    const path = file?.name || url.split(/[?#]/)[0];
     const extension = /\.([a-z0-9]{1,10})$/i.exec(path)?.[1] ?? "";
-    const isImage = file
+    const isImage = file?.type
       ? file.type.startsWith("image/")
       : props.type === "image" ||
         (props.type === "mixed" && IMAGE_EXTENSION.test(extension));
@@ -36,7 +36,7 @@ const items = computed(() =>
         ? `${extension.toUpperCase()} file`
         : "File";
 
-    return { url, isImage, name: file?.name ?? label };
+    return { url, isImage, name: file?.name || label };
   }),
 );
 const images = computed(() => items.value.filter((item) => item.isImage));

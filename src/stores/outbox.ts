@@ -1,16 +1,13 @@
 import apiClient, { ApiError } from "@/lib/apiClient";
 import type { Message, MessageType } from "@/types/chatMessage";
 import type { ApiResponse } from "@/types/general";
-import type { CheckDirect, DirectRoomMeta } from "@/types/direct";
+import type { DirectRoomMeta } from "@/types/direct";
 import type { UploadBatch } from "@/types/upload";
 import { sendAttachments } from "@/services/upload/uploadService";
 import { defineStore } from "pinia";
 import { useRoomStore } from "./room";
 
 const SEND_TIMEOUT_MS = 20_000;
-
-export const NEW_CHAT_NEEDS_TEXT =
-  "A new chat starts with a text. Add a message to your files.";
 
 /** A message that the server has not confirmed yet. */
 export interface OutboxMessage extends Message {
@@ -166,13 +163,6 @@ export const useOutboxStore = defineStore("outbox", {
             }
           }
           if (first.message) sent = { message: first.message, rejected: [] };
-
-          if (sent && item.files.length > 0) {
-            // The caption was needed to open the chat. The files follow it.
-            this.confirmDelivery(item, sent);
-            item.content = "";
-            sent = null;
-          }
         }
 
         if (!sent && item.files.length > 0) {
@@ -221,28 +211,13 @@ function messageType(files: File[]): MessageType {
   return images.length === 0 ? "file" : "mixed";
 }
 
-/** Find or create the room of a direct chat that has none on this side. */
-async function openDirectRoom(
-  item: OutboxMessage,
-): Promise<{ roomId: string; message: Message | null }> {
-  if (item.files.length > 0) {
-    const response = await apiClient.get<ApiResponse<CheckDirect>>(
-      `/room/direct/${item.target_user_id}`,
-      { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
-    );
-    if (response.data?.id) return { roomId: response.data.id, message: null };
-    // The server only creates a room together with a text.
-    if (!item.content) throw new ApiError(NEW_CHAT_NEEDS_TEXT, 400);
-  }
-  return startDirectRoom(item);
-}
-
 /**
- * Create the room together with its first message. When the other person was
- * first, the room already exists and the server does not store the message, so
- * `message` is null and it still has to be sent to that room.
+ * Find or create the room of a direct chat that has none on this side. A text is
+ * stored together with a new room. `message` is null when the message still has to
+ * be sent to the room: files can only be uploaded to a room that exists, and a room
+ * that was already there does not take the text.
  */
-async function startDirectRoom(
+async function openDirectRoom(
   item: OutboxMessage,
 ): Promise<{ roomId: string; message: Message | null }> {
   const response = await apiClient.post<
@@ -251,9 +226,12 @@ async function startDirectRoom(
     "/room/direct",
     {
       target_user_id: item.target_user_id,
-      message_type: "text",
-      content: item.content,
       client_request_id: item.client_message_id,
+      // The text of a message with files is sent together with the files.
+      ...(item.files.length === 0 && {
+        message_type: "text",
+        content: item.content,
+      }),
     },
     { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
   );
