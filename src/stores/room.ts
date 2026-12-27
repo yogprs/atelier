@@ -1,4 +1,4 @@
-import apiClient from "@/lib/apiClient";
+import apiClient, { ApiError } from "@/lib/apiClient";
 import type { ApiResponse } from "@/types/general";
 import type { RoomDetail, RoomType } from "@/types/room";
 import { defineStore } from "pinia";
@@ -38,17 +38,21 @@ export const useRoomStore = defineStore("room", {
   },
 
   actions: {
-    async getRoomDetail(id: string) {
+    /** False when the user is no longer in the room, or it was deleted. */
+    async getRoomDetail(id: string): Promise<boolean> {
       try {
         const response = await apiClient.get<ApiResponse<RoomDetail>>(
           `/room/${id}`,
         );
 
         // Another chat was opened while this was loading.
-        if (this.selectedRoom?.id !== id) return;
-        this.roomDetail = response.data ?? null;
+        if (this.selectedRoom?.id === id) {
+          this.roomDetail = response.data ?? null;
+        }
+        return true;
       } catch (error) {
         console.error(error);
+        return !(error instanceof ApiError && [403, 404].includes(error.status));
       }
     },
 

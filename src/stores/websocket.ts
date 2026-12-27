@@ -100,7 +100,8 @@ export const useWebSocketStore = defineStore("websocket", {
 
         const msg: BroadcastMessage = {
           room_id: parsed?.room_id,
-          type: parsed?.message_type,
+          // Messages have a message_type, changes to a room only a type.
+          type: parsed?.message_type ?? parsed?.type ?? "",
           title: parsed?.title,
           body: parsed?.content,
           sender_id: parsed?.sender_id,

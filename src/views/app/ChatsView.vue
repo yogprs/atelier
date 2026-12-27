@@ -20,7 +20,7 @@ import type { User } from "@/types/user";
 import { formatDate } from "@/utils/dateFormat";
 import { toTitleCase } from "@/utils/stringFormat";
 import { Icon } from "@iconify/vue";
-import { Button } from "primevue";
+import { Button, useToast } from "primevue";
 import AvatarImage from "@/components/app/AvatarImage.vue";
 import { nextTick, onMounted, ref, watch } from "vue";
 
@@ -28,6 +28,7 @@ const websocket = useWebSocketStore();
 const auth = useAuthStore();
 const roomStore = useRoomStore();
 const outbox = useOutboxStore();
+const toast = useToast();
 
 const scrollChat = ref<any>(null);
 
@@ -130,6 +131,25 @@ const getRooms = async () => {
   }
 };
 
+/** The user is no longer in a group, or it was deleted. */
+const closeGroup = (id: string) => {
+  if (roomStore.selectedRoom?.id !== id) return;
+  const name = rooms.value?.find((room) => room.id === id)?.name;
+  roomStore.setSelectedRoom(null);
+  toast.add({
+    severity: "info",
+    summary: `You are no longer in ${name || "this group"}.`,
+    life: 5000,
+  });
+};
+
+/** Load the open group again after someone changed it. */
+const refreshGroup = async () => {
+  const room = roomStore.selectedRoom;
+  if (room?.roomType !== "group" || !room.id) return;
+  if (!(await roomStore.getRoomDetail(room.id))) closeGroup(room.id);
+};
+
 // const getRoomDetail = async () => {
 //   if (!selectedRoom.value?.id) return;
 //   try {
@@ -209,6 +229,14 @@ watch(
 
     if (!msg || !msg.room_id) return;
 
+    if (msg.type === "room_removed") closeGroup(msg.room_id);
+    if (
+      msg.type === "room_updated" &&
+      msg.room_id === roomStore.selectedRoom?.id
+    ) {
+      refreshGroup();
+    }
+
     const isChatMessage = [
       "text",
       "image",
@@ -254,8 +282,10 @@ watch(
   () => websocket.lastMessage,
   async () => {
     if (!websocket.lastMessage) return;
+    const { type } = websocket.lastMessage;
     await getRooms();
-    scrollToTop();
+    // Only a message or a new chat moves to the top of the list.
+    if (type !== "room_updated" && type !== "room_removed") scrollToTop();
     websocket.setLastMessage(null);
   },
   {
@@ -267,6 +297,7 @@ watch(
   () => websocket.reconnectCount,
   () => {
     getRooms();
+    refreshGroup();
     outbox.retryAll();
   },
 );
