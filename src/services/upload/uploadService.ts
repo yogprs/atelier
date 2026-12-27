@@ -6,6 +6,8 @@ import type { ConfirmedUpload, PresignedBatch, UploadBatch } from "@/types/uploa
 /** Limits of the backend. It checks them again, this only answers sooner. */
 export const MAX_FILES = 10;
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+export const DOCUMENT_TYPES = ["application/pdf"];
 
 const PARALLEL_UPLOADS = 3;
 const REQUEST_TIMEOUT_MS = 20_000;

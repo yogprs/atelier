@@ -24,7 +24,12 @@ import { useWebSocketStore } from "@/stores/websocket";
 import { Form } from "@primevue/forms";
 import type { CheckDirect } from "@/types/direct";
 import { useOutboxStore } from "@/stores/outbox";
-import { MAX_FILE_SIZE, MAX_FILES } from "@/services/upload/uploadService";
+import {
+  DOCUMENT_TYPES,
+  MAX_FILE_SIZE,
+  MAX_FILES,
+  PHOTO_TYPES,
+} from "@/services/upload/uploadService";
 import MessageAttachments from "./chat/MessageAttachments.vue";
 
 const toast = useToast();
@@ -129,12 +134,21 @@ const openDocumentPicker = () => {
 const pendingImagePreviews = ref<string[]>([]);
 
 /** The chosen files that can still be added to the message. */
-const acceptFiles = (files: FileList): File[] => {
-  const small = Array.from(files).filter((f) => f.size <= MAX_FILE_SIZE);
+const acceptFiles = (
+  files: FileList,
+  types: string[],
+  typeHint: string,
+): File[] => {
+  // The file picker can be switched to "all files".
+  const allowed = Array.from(files).filter((f) => types.includes(f.type));
+  const small = allowed.filter((f) => f.size <= MAX_FILE_SIZE);
   const space =
     MAX_FILES - pendingImages.value.length - pendingFiles.value.length;
 
-  if (small.length < files.length) {
+  if (allowed.length < files.length) {
+    toast.add({ severity: "warn", summary: typeHint, life: 5000 });
+  }
+  if (small.length < allowed.length) {
     toast.add({
       severity: "warn",
       summary: `Files can be up to ${MAX_FILE_SIZE / 1024 / 1024} MB each.`,
@@ -156,7 +170,11 @@ const onSelectImages = (event: Event) => {
 
   if (!input.files) return;
 
-  const newFiles = acceptFiles(input.files);
+  const newFiles = acceptFiles(
+    input.files,
+    PHOTO_TYPES,
+    "Photos can only be JPEG, PNG, GIF, or WebP.",
+  );
 
   // Append to existing pending (tidak replace)
   pendingImages.value = [...pendingImages.value, ...newFiles];
@@ -173,7 +191,11 @@ const onSelectDocuments = (event: Event) => {
 
   if (!input.files) return;
 
-  const newFiles = acceptFiles(input.files);
+  const newFiles = acceptFiles(
+    input.files,
+    DOCUMENT_TYPES,
+    "Documents can only be PDF files.",
+  );
 
   // Append to existing pending (tidak replace)
   pendingFiles.value = [...pendingFiles.value, ...newFiles];
@@ -222,7 +244,7 @@ const toggleAttachment = (event: MouseEvent) => {
       action: openDocumentPicker,
     },
     {
-      label: "Photos & Videos",
+      label: "Photos",
       icon: "material-symbols:perm-media-rounded",
       action: openImagePicker,
     },
@@ -763,17 +785,7 @@ onUnmounted(() => {
                   class="w-9 h-9 rounded-lg bg-primary-lighter/20 flex items-center justify-center shrink-0"
                 >
                   <Icon
-                    :icon="
-                      file.type.includes('pdf')
-                        ? 'material-symbols:picture-as-pdf'
-                        : file.type.includes('word') ||
-                            file.name.endsWith('.docx')
-                          ? 'material-symbols:description'
-                          : file.type.includes('sheet') ||
-                              file.name.endsWith('.xlsx')
-                            ? 'material-symbols:table'
-                            : 'material-symbols:attach-file'
-                    "
+                    icon="material-symbols:picture-as-pdf"
                     class="size-5 text-primary-base"
                   />
                 </div>
@@ -909,7 +921,7 @@ onUnmounted(() => {
   <input
     ref="imageInput"
     type="file"
-    accept="image/*,video/*"
+    :accept="PHOTO_TYPES.join()"
     multiple
     class="hidden"
     @change="onSelectImages"
@@ -918,6 +930,7 @@ onUnmounted(() => {
   <input
     ref="documentInput"
     type="file"
+    :accept="DOCUMENT_TYPES.join()"
     multiple
     class="hidden"
     @change="onSelectDocuments"
