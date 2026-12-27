@@ -17,7 +17,8 @@ import z from "zod";
 import { Icon } from "@iconify/vue";
 import { useOAuthRedirect } from "@/composables/useOAuthRedirect";
 import apiClient, { ApiError } from "@/lib/apiClient";
-import type { BodyLogin, LoginResponse } from "@/types/auth";
+import { changeSession } from "@/services/auth/refreshService";
+import type { BodyLogin, WebSession } from "@/types/auth";
 import { useAuthStore } from "@/stores/auth";
 import { useRouter } from "vue-router";
 import { useWebSocketStore } from "@/stores/websocket";
@@ -73,13 +74,14 @@ const onFormSubmit = async ({ valid, values }: FormSubmitEvent) => {
 const handleLogin = async (values: BodyLogin) => {
   submitting.value = true;
   try {
-    const response = await apiClient.post<LoginResponse>(
-      "/users/login",
-      values,
-      { skipAuth: true },
+    const session = await changeSession((signal) =>
+      apiClient.post<WebSession>("/users/login?platform=web", values, {
+        skipAuth: true,
+        signal,
+      }),
     );
 
-    if (!response?.token) {
+    if (!session?.user) {
       toast.add({
         severity: "error",
         summary: "Login Failed",
@@ -88,7 +90,7 @@ const handleLogin = async (values: BodyLogin) => {
       return;
     }
 
-    await auth.login(response.token, response.refresh_token);
+    await auth.login(session);
 
     toast.add({
       severity: "success",

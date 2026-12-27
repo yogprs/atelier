@@ -2,8 +2,6 @@ import { defineStore } from "pinia";
 import { markRaw } from "vue";
 import { appConfig } from "@/config";
 import { refreshSession } from "@/services/auth/refreshService";
-import { getAccessToken } from "@/services/auth/tokenService";
-import { isTokenExpired } from "@/utils/jwt";
 import { useAuthStore } from "./auth";
 import type {
   BroadcastMessage,
@@ -19,6 +17,8 @@ const WS_BASE_URL = appConfig.API_ORIGIN.replace(/^https:/, "wss:").replace(
 const MAX_RETRY_DELAY = 30_000;
 /** A connection has to live this long before the retry delay starts over. */
 const STABLE_AFTER = 10_000;
+/** Refresh a session that ends this soon before connecting with it. */
+const SESSION_LEEWAY = 30_000;
 
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let retries = 0;
@@ -49,27 +49,26 @@ export const useWebSocketStore = defineStore("websocket", {
       clearTimeout(retryTimer);
       const attempt = ++attemptId;
 
-      let token = getAccessToken();
-      if (!token) return;
+      const auth = useAuthStore();
+      if (!auth.session) return;
 
       // A failed handshake does not tell the browser it was a 401, so an
-      // expired token has to be replaced before connecting.
-      if (isTokenExpired(token, 30)) {
+      // expired session has to be refreshed before connecting.
+      if (auth.session.expiresAt < Date.now() + SESSION_LEEWAY) {
         const result = await refreshSession();
         if (attempt !== attemptId) return;
 
-        if (result.status === "rejected") {
-          await useAuthStore().logout();
+        if (result === "rejected") {
+          await auth.endSession();
           return;
         }
-        if (result.status === "unavailable") {
+        if (result === "unavailable") {
           this.scheduleReconnect();
           return;
         }
-        token = result.accessToken;
       }
 
-      const socket = markRaw(new WebSocket(`${WS_BASE_URL}/ws?token=${token}`));
+      const socket = markRaw(new WebSocket(`${WS_BASE_URL}/ws`));
       this.socket = socket;
       let openedAt = 0;
 
@@ -117,8 +116,7 @@ export const useWebSocketStore = defineStore("websocket", {
         this.triggerUpdate++;
       };
 
-      // Errors are always followed by close, which handles the retry. The event
-      // is not logged because it carries the socket URL, including the token.
+      // Errors are always followed by close, which handles the retry.
       socket.onclose = () => {
         // A replaced socket that finishes closing must not touch the new one.
         if (this.socket !== socket) return;

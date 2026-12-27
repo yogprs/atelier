@@ -1,6 +1,6 @@
 import { appConfig } from "@/config";
 import { refreshSession } from "../services/auth/refreshService";
-import { getAccessToken } from "../services/auth/tokenService";
+import { isSessionReplaced } from "../services/auth/sessionUser";
 
 /**
  * Base URL for the API.
@@ -9,15 +9,14 @@ import { getAccessToken } from "../services/auth/tokenService";
 const API_BASE_URL = appConfig.API_URL;
 
 /**
- * Optional callback invoked when both tokens are invalid
- * (the server rejected the refresh token). The auth store can register this to
- * force a logout / redirect to login.
+ * Optional callback invoked when the session is over (the server refused to
+ * refresh it). The auth store registers this to go to the login page.
  */
 let onSessionExpired: (() => void) | null = null;
 
 /**
- * Register a callback that fires when the session is fully expired
- * (refresh token is invalid). Typically called by the auth store.
+ * Register a callback that fires when the session is over. Typically called by
+ * the auth store.
  */
 export function setSessionExpiredCallback(callback: () => void): void {
   onSessionExpired = callback;
@@ -51,7 +50,7 @@ export function getErrorReason(error: unknown): string {
  * additional options for our API client.
  */
 export interface RequestConfig extends Omit<RequestInit, "body"> {
-  /** Skip attaching the Authorization header */
+  /** For requests without a session: a 401 is an answer, not a reason to refresh */
   skipAuth?: boolean;
   /** Request body (will be JSON.stringify'd if it's an object) */
   body?: any;
@@ -60,13 +59,13 @@ export interface RequestConfig extends Omit<RequestInit, "body"> {
 }
 
 /**
- * Core fetch wrapper with authentication and token refresh.
+ * Core fetch wrapper with authentication and session refresh.
  *
  * Features:
- * - Automatically attaches Bearer token from storage
- * - On 401, attempts to refresh the access token
+ * - Sends the cookies of the session, which JavaScript cannot read
+ * - On 401, attempts to refresh the session
  * - Shares one refresh between concurrent requests
- * - Triggers session expired callback if the refresh token is rejected
+ * - Triggers session expired callback if the refresh is rejected
  * - Parses JSON responses automatically
  */
 async function request<T = any>(
@@ -108,17 +107,16 @@ async function request<T = any>(
   //   headers.set("Content-Type", "application/json");
   // }
 
-  // Attach access token if available and not skipped
-  if (!skipAuth) {
-    const accessToken = getAccessToken();
-    if (accessToken) {
-      headers.set("Authorization", `Bearer ${accessToken}`);
-    }
+  // The cookies belong to someone else now, so this would act in their name.
+  if (!skipAuth && isSessionReplaced()) {
+    window.location.reload();
+    throw new ApiError("The account was changed in another tab.", 401);
   }
 
   // Build the final fetch options
   const finalOptions: RequestInit = {
     ...fetchOptions,
+    credentials: "include",
     headers,
     body:
       body instanceof FormData
@@ -132,16 +130,14 @@ async function request<T = any>(
 
   let response = await fetch(url, finalOptions);
 
-  // Handle 401 — attempt token refresh
+  // Handle 401 — attempt session refresh
   if (response.status === 401 && !skipAuth) {
     const refresh = await refreshSession();
 
-    if (refresh.status === "ok") {
-      // Retry the original request with the new token
-      headers.set("Authorization", `Bearer ${refresh.accessToken}`);
-      finalOptions.headers = headers;
+    if (refresh === "ok") {
+      // Retry the original request with the new cookies
       response = await fetch(url, finalOptions);
-    } else if (refresh.status === "rejected") {
+    } else if (refresh === "rejected") {
       onSessionExpired?.();
       throw new ApiError("Session expired. Please login again.", 401);
     } else {

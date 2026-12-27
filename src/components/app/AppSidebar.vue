@@ -5,7 +5,7 @@ import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
 import type { User } from "@/types/user";
 import { Icon } from "@iconify/vue";
-import { Button, Popover, ToggleSwitch, Divider } from "primevue";
+import { Button, Popover, ToggleSwitch, Divider, useToast } from "primevue";
 import AvatarImage from "./AvatarImage.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
@@ -13,6 +13,7 @@ import { useRoute } from "vue-router";
 const route = useRoute();
 
 const auth = useAuthStore();
+const toast = useToast();
 
 const profile = ref<User>();
 const currentRoute = computed(() => route.path);
@@ -48,8 +49,21 @@ const toggleProfileMenu = (event: Event) => {
   op.value.toggle(event);
 };
 
-const handleLogout = () => {
-  auth.logout();
+const loggingOut = ref(false);
+
+const handleLogout = async () => {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  const done = await auth.logout();
+  loggingOut.value = false;
+  if (done) return;
+
+  toast.add({
+    severity: "error",
+    summary: "Could not log out. You are still signed in.",
+    detail: "Check your connection and try again.",
+    life: 5000,
+  });
 };
 
 onMounted(() => {

@@ -10,6 +10,7 @@ import {
 } from "@/services/oauth/oauthService";
 import { useAuthStore } from "@/stores/auth";
 import { useWebSocketStore } from "@/stores/websocket";
+import type { WebSession } from "@/types/auth";
 import { Icon } from "@iconify/vue";
 import { Button, ProgressSpinner } from "primevue";
 import { onMounted, onUnmounted, ref } from "vue";
@@ -27,7 +28,7 @@ let handled = false;
 // Read before clearCallbackParams() replaces the history state.
 const callbackPosition = historyPosition();
 
-/** Drop the one-time code (or tokens) from the address bar and history. */
+/** Drop the one-time code from the address bar and history. */
 const clearCallbackParams = () => {
   window.history.replaceState({}, document.title, window.location.pathname);
 };
@@ -37,8 +38,8 @@ const fail = (code: string | null, message?: string | null) => {
   errorMessage.value = oauthErrorMessage(code, message);
 };
 
-const finishSignIn = async (token: string, refreshToken?: string) => {
-  await auth.login(token, refreshToken);
+const finishSignIn = async (session: WebSession) => {
+  await auth.login(session);
 
   const openChats = () => {
     websocket.connect();
@@ -66,8 +67,6 @@ onMounted(async () => {
   const error = params.get("error")?.trim() || null;
   const errorDetail = params.get("message");
   const code = params.get("code")?.trim() || null;
-  const inlineToken = params.get("token")?.trim() || null;
-  const inlineRefreshToken = params.get("refresh_token");
 
   // `redirect` is a mobile route (for example /(tabs)/chats). The web callback
   // intentionally ignores it and always continues to /app/chats.
@@ -79,19 +78,6 @@ onMounted(async () => {
 
   if (error) {
     fail(error, errorDetail);
-    return;
-  }
-
-  // Backend fallback when code handoff is unavailable (inline mode).
-  if (inlineToken) {
-    try {
-      await finishSignIn(inlineToken, inlineRefreshToken ?? undefined);
-    } catch {
-      fail(
-        "exchange_failed",
-        "Sign-in completed, but the session could not be started. Please try again.",
-      );
-    }
     return;
   }
 
@@ -109,12 +95,12 @@ onMounted(async () => {
   try {
     const session = await exchangeOAuthCode(code);
 
-    if (!session?.token || !session?.refresh_token) {
+    if (!session?.user) {
       fail("exchange_failed");
       return;
     }
 
-    await finishSignIn(session.token, session.refresh_token);
+    await finishSignIn(session);
   } catch (err) {
     const parsed = oauthErrorFrom(err);
     fail(parsed.code, parsed.message);
