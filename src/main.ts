@@ -19,6 +19,8 @@ app.use(ConfirmationService);
 app.use(PrimeVue, {
   theme: {
     preset: AppPreset,
+    // The pages only have light colors, so the components must not follow the system.
+    options: { darkModeSelector: "none" },
   },
 });
 app.directive("tooltip", Tooltip);
