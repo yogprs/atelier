@@ -19,6 +19,8 @@ const MAX_RETRY_DELAY = 30_000;
 const STABLE_AFTER = 10_000;
 /** Refresh a session that ends this soon before connecting with it. */
 const SESSION_LEEWAY = 30_000;
+/** The server closes a connection with this code when its session has ended. */
+const SESSION_ENDED = 1008;
 
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let retries = 0;
@@ -117,11 +119,13 @@ export const useWebSocketStore = defineStore("websocket", {
       };
 
       // Errors are always followed by close, which handles the retry.
-      socket.onclose = () => {
+      socket.onclose = ({ code }) => {
         // A replaced socket that finishes closing must not touch the new one.
         if (this.socket !== socket) return;
         this.isConnected = false;
         this.socket = null;
+        // Ask the server before connecting again, it would only refuse.
+        if (code === SESSION_ENDED && auth.session) auth.session.expiresAt = 0;
         if (openedAt && Date.now() - openedAt > STABLE_AFTER) retries = 0;
         this.scheduleReconnect();
       };
