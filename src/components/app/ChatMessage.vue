@@ -23,7 +23,7 @@ import { Icon } from "@iconify/vue";
 import { useWebSocketStore } from "@/stores/websocket";
 import { Form } from "@primevue/forms";
 import type { CheckDirect } from "@/types/direct";
-import { NEW_CHAT_NEEDS_TEXT, useOutboxStore } from "@/stores/outbox";
+import { useOutboxStore } from "@/stores/outbox";
 import { MAX_FILE_SIZE, MAX_FILES } from "@/services/upload/uploadService";
 import MessageAttachments from "./chat/MessageAttachments.vue";
 
@@ -34,8 +34,6 @@ const websocket = useWebSocketStore();
 
 const props = defineProps<ChatMessageProps>();
 const roomId = ref<string | null>(props.idRoom || null);
-/** True once the server said that this direct chat has no room yet. */
-const isNewChat = ref<boolean>(false);
 const pageLimit = ref<number>(40);
 /** Messages stored on the server, oldest first. */
 const messages = ref<Message[]>([]);
@@ -237,11 +235,6 @@ const handleSendMessage = () => {
   const files = [...pendingImages.value, ...pendingFiles.value];
   if (!content.trim() && files.length === 0) return;
 
-  if (files.length > 0 && !content.trim() && isNewChat.value && !roomId.value) {
-    toast.add({ severity: "warn", summary: NEW_CHAT_NEEDS_TEXT, life: 5000 });
-    return;
-  }
-
   outbox.send({
     conversation: props.conversation,
     roomId: roomId.value,
@@ -360,7 +353,6 @@ const findDirectRoom = async () => {
     );
 
     roomId.value ??= response.data?.id || null;
-    isNewChat.value = !roomId.value;
   } catch (error) {
     console.error(error);
   }
