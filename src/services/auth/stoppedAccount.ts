@@ -1,6 +1,6 @@
-import dayjs from "dayjs";
 import { ApiError } from "@/lib/apiClient";
 import { reasonInText } from "@/services/reports/reportService";
+import { formatDateTime } from "@/utils/dateFormat";
 
 interface StoppedAccount {
   error?: string;
@@ -21,8 +21,6 @@ export function stoppedAccountText(error: unknown): string | null {
   if (code === "account_closed") return `Your account is closed.${why}`;
   if (code !== "account_suspended") return null;
 
-  const until = data?.until
-    ? ` until ${dayjs(data.until).format("D MMMM YYYY, hh:mm A")}`
-    : "";
+  const until = data?.until ? ` until ${formatDateTime(data.until)}` : "";
   return `Your account is suspended${until}.${why}`;
 }

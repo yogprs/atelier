@@ -30,6 +30,11 @@ export const formatListDate = (date: string) => {
   return d.format(d.isSame(dayjs(), "year") ? "MMM D" : "DD/MM/YY");
 };
 
+/** When something happened, where the exact time matters. */
+export const formatDateTime = (date: string) => {
+  return dayjs(date).format("D MMMM YYYY, hh:mm A");
+};
+
 export const formatTime = (date: string) => {
   return dayjs(date).format("hh:mm A");
 };
