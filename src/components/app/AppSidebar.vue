@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import DialogEditProfile from "./DialogEditProfile.vue";
-import apiClient from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
-import type { ApiResponse } from "@/types/general";
-import type { OwnProfile } from "@/types/user";
+import { useProfileStore } from "@/stores/profile";
 import { Icon } from "@iconify/vue";
 import {
   Button,
@@ -24,16 +22,13 @@ const auth = useAuthStore();
 const toast = useToast();
 const confirm = useConfirm();
 
-const profile = ref<OwnProfile>();
+const own = useProfileStore();
+const profile = computed(() => own.profile);
 const currentRoute = computed(() => route.path);
 
-const getProfile = async () => {
-  const response = await apiClient.get<ApiResponse<OwnProfile>>("/users/me");
+const getProfile = () => own.load().catch(console.error);
 
-  profile.value = response.data;
-};
-
-const menus = [
+const menus = computed(() => [
   {
     name: "Chats",
     icon: "ic:outline-chat",
@@ -47,7 +42,18 @@ const menus = [
     iconActive: "material-symbols:call",
     path: "/app/calls",
   },
-];
+  ...(own.isStaff
+    ? [
+        {
+          name: "Reports",
+          icon: "material-symbols:flag-outline",
+          iconActive: "material-symbols:flag",
+          path: "/app/reports",
+          open: () => router.push({ name: "reportsView" }),
+        },
+      ]
+    : []),
+]);
 
 const op = ref();
 const notificationsEnabled = ref(true);
@@ -133,6 +139,7 @@ onMounted(() => {
         <div :key="index" v-for="(menu, index) in menus">
           <Button
             unstyled
+            :aria-label="menu.name"
             @click="menu.open?.()"
             v-tooltip.right="{
               value: menu.name,
