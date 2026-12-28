@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { useEscape } from "@/composables/useEscape";
 import { Cropper, CircleStencil } from "vue-advanced-cropper";
 import "vue-advanced-cropper/dist/style.css";
@@ -16,6 +16,15 @@ const emit = defineEmits<{
 }>();
 
 const cropper = ref<any>(null);
+
+/** A large photo takes a moment, and there is nothing to cut out before. */
+const isReady = ref(false);
+watch(
+  () => [props.visible, props.image],
+  () => {
+    isReady.value = false;
+  },
+);
 
 const zoom = ref(1);
 
@@ -68,7 +77,13 @@ const save = () => {
 
       <span class="font-medium"> Drag the image to adjust </span>
 
-      <button @click="save" class="text-green-400">Upload</button>
+      <button
+        :disabled="!isReady"
+        @click="save"
+        class="text-green-400 disabled:opacity-40"
+      >
+        Upload
+      </button>
     </div>
 
     <!-- Cropper -->
@@ -79,6 +94,7 @@ const save = () => {
         class="h-full w-full"
         :src="image"
         :canvas="{ maxWidth: 1024, maxHeight: 1024 }"
+        @ready="isReady = true"
         image-restriction="stencil"
         :stencil-component="CircleStencil"
         :stencil-props="{
