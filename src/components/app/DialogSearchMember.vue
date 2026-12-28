@@ -218,7 +218,7 @@ watch(
                         </span>
                         <span
                           v-if="props.hasMenu?.(member)"
-                          class="hidden group-hover:block"
+                          class="hidden group-hover:block pointer-coarse:block"
                           @click.stop="emit('menu', $event, member)"
                         >
                           <Icon

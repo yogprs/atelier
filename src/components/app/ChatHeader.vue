@@ -12,7 +12,7 @@ import { ref, watch } from "vue";
 
 const props = defineProps<ChatHeaderProps>();
 
-const emit = defineEmits(["open-detail"]);
+const emit = defineEmits(["open-detail", "back"]);
 
 let timer: ReturnType<typeof setTimeout>;
 
@@ -40,7 +40,17 @@ watch(
 
 <template>
   <div class="w-full bg-bg-neutral-bg shadow-sm">
-    <div class="flex items-center gap-2 px-4 py-2 w-full overflow-hidden">
+    <div
+      class="flex items-center gap-2 px-2 md:px-4 py-2 w-full overflow-hidden"
+    >
+      <button
+        type="button"
+        aria-label="Back to chats"
+        class="md:hidden shrink-0 p-2 rounded-full cursor-pointer transition-colors hover:bg-neutral-border/50"
+        @click="emit('back')"
+      >
+        <Icon icon="material-symbols:arrow-left-alt" class="size-6" />
+      </button>
       <div
         class="flex w-full gap-2 overflow-hidden cursor-pointer"
         @click="emit('open-detail')"

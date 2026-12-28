@@ -610,7 +610,7 @@ onUnmounted(() => {
 
         <!-- Message Chat -->
         <div
-          class="px-12 pt-4 pb-2"
+          class="px-4 md:px-12 pt-4 pb-2"
           :class="`${selectedMessageIds?.includes(message?.id) ? 'bg-[#2563eb26]' : ''}`"
         >
           <div
@@ -755,7 +755,7 @@ onUnmounted(() => {
                 <!-- Remove button -->
                 <button
                   @click="removePendingImage(i)"
-                  class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all opacity-0 group-hover:opacity-100 cursor-pointer z-10"
+                  class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 cursor-pointer z-10"
                 >
                   <Icon icon="material-symbols:close" class="size-3" />
                 </button>
@@ -803,7 +803,7 @@ onUnmounted(() => {
                 <!-- Remove -->
                 <button
                   @click="removePendingFile(i)"
-                  class="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 text-red-500 flex items-center justify-center transition-all cursor-pointer shrink-0"
+                  class="opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 text-red-500 flex items-center justify-center transition-all cursor-pointer shrink-0"
                 >
                   <Icon icon="material-symbols:close" class="size-3.5" />
                 </button>

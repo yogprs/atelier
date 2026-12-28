@@ -342,7 +342,8 @@ watch(
   <main class="w-full h-full">
     <div class="w-full h-full flex flex-row">
       <div
-        class="w-full max-w-100 h-full shrink-0 rounded-tl-xl overflow-hidden flex flex-col pb-px"
+        class="w-full md:w-80 lg:w-100 h-full shrink-0 rounded-tl-xl overflow-hidden flex flex-col pb-px"
+        :class="{ 'max-md:hidden': roomStore.selectedRoom }"
       >
         <div class="flex justify-between p-4">
           <h1 class="font-semibold text-2xl">Chats</h1>
@@ -451,13 +452,17 @@ watch(
           </div>
         </div>
       </div>
-      <div class="flex-1 h-full min-w-0 flex relative overflow-hidden">
+      <div
+        class="flex-1 h-full min-w-0 flex relative overflow-hidden"
+        :class="{ 'max-md:hidden': !roomStore.selectedRoom }"
+      >
         <div
           class="flex flex-col w-full h-full min-w-0 bg-neutral-white shadow-xl relative flex-1"
         >
           <div
             v-if="roomStore.selectedRoom"
             class="w-full h-full flex flex-col min-h-0"
+              @back="roomStore.setSelectedRoom(null)"
           >
             <ChatHeader
               @open-detail="showDetail = !showDetail"

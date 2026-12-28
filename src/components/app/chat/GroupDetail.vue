@@ -769,7 +769,7 @@ onUnmounted(() => confirm.close());
             <span
               v-if="getMemberActions(member).length"
               @click.stop="toggleContextMember($event, member)"
-              class="hidden group-hover:block transition-all"
+              class="hidden group-hover:block pointer-coarse:block transition-all"
             >
               <Icon
                 icon="material-symbols:keyboard-arrow-down-rounded"
