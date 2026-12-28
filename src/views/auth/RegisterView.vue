@@ -37,6 +37,7 @@ const resolver = ref(
     z.object({
       username: z
         .string()
+        .trim()
         .min(3, { message: "Minimum 3 characters." })
         .max(50, { message: "Maximum 50 characters." }),
       email: z
@@ -56,7 +57,10 @@ const resolver = ref(
 
 const onFormSubmit = async ({ valid, values }: FormSubmitEvent) => {
   if (!valid || submitting.value || redirectingTo.value) return;
-  await handleRegister(values as BodyRegister);
+  await handleRegister({
+    ...(values as BodyRegister),
+    username: values.username.trim(),
+  });
 };
 
 const handleRegister = async (values: BodyRegister) => {
@@ -98,11 +102,13 @@ const handleRegister = async (values: BodyRegister) => {
         summary = retryAfter
           ? `Terlalu banyak percobaan. Coba lagi dalam ${retryAfter} detik.`
           : "Terlalu banyak percobaan. Coba lagi sebentar.";
+      } else if (e.status >= 500) {
+        summary = "Server sedang bermasalah. Coba lagi sebentar.";
       } else {
         summary = e.message;
       }
-    } else if (e instanceof Error) {
-      summary = e.message;
+    } else {
+      summary = "Tidak bisa terhubung ke server. Coba lagi.";
     }
 
     toast.add({

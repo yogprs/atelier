@@ -123,11 +123,13 @@ const handleLogin = async (values: BodyLogin) => {
         summary = retryAfter
           ? `Terlalu banyak percobaan. Coba lagi dalam ${retryAfter} detik.`
           : "Terlalu banyak percobaan. Coba lagi sebentar.";
+      } else if (e.status >= 500) {
+        summary = "Server sedang bermasalah. Coba lagi sebentar.";
       } else {
         summary = e.message;
       }
-    } else if (e instanceof Error) {
-      summary = e.message;
+    } else {
+      summary = "Tidak bisa terhubung ke server. Coba lagi.";
     }
 
     toast.add({

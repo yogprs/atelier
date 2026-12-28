@@ -7,10 +7,9 @@ import type {
 } from "@/types/chatMessage";
 import apiClient from "@/lib/apiClient";
 import type { RoomMessage } from "@/types/room";
-import { formatDate, formatTime } from "@/utils/dateFormat";
+import { formatDay, formatTime } from "@/utils/dateFormat";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
-import { toTitleCase } from "@/utils/stringFormat";
 import {
   Button,
   InputGroup,
@@ -69,8 +68,23 @@ const messageModel = computed<string | null>({
 const lastProcessedTriggerRef = ref<number>(websocket.triggerUpdate);
 const loadingMore = ref<boolean>(false);
 const showScrollToBottom = ref<boolean>(false);
-const pendingImages = ref<File[]>([]);
-const pendingFiles = ref<File[]>([]);
+// Kept per chat, like the text.
+const pendingImages = computed<File[]>({
+  get: () => outbox.draftFiles[props.conversation]?.images ?? [],
+  set: (images) =>
+    outbox.setDraftFiles(props.conversation, {
+      images,
+      documents: pendingFiles.value,
+    }),
+});
+const pendingFiles = computed<File[]>({
+  get: () => outbox.draftFiles[props.conversation]?.documents ?? [],
+  set: (documents) =>
+    outbox.setDraftFiles(props.conversation, {
+      images: pendingImages.value,
+      documents,
+    }),
+});
 const visibleAttachment = ref<boolean>(false);
 const attachmentButtonRef = ref<any>(null);
 const imageInput = ref<HTMLInputElement | null>(null);
@@ -88,10 +102,14 @@ const items = ref<
   }[]
 >();
 
+let isAtBottom = true;
+
 const handleScroll = async (event: Event) => {
   const el = event.target as HTMLElement;
 
   const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+
+  isAtBottom = distanceFromBottom < 5;
 
   showScrollToBottom.value = distanceFromBottom > 150;
 
@@ -131,7 +149,9 @@ const openDocumentPicker = () => {
   documentInput.value?.click();
 };
 
-const pendingImagePreviews = ref<string[]>([]);
+const pendingImagePreviews = ref<string[]>(
+  pendingImages.value.map((f) => URL.createObjectURL(f)),
+);
 
 /** The chosen files that can still be added to the message. */
 const acceptFiles = (
@@ -215,11 +235,14 @@ const removePendingFile = (index: number) => {
   pendingFiles.value = pendingFiles.value.filter((_, i) => i !== index);
 };
 
-const clearAllPending = () => {
+const releasePreviews = () => {
   pendingImagePreviews.value.forEach((url) => URL.revokeObjectURL(url));
-  pendingImages.value = [];
   pendingImagePreviews.value = [];
-  pendingFiles.value = [];
+};
+
+const clearAllPending = () => {
+  releasePreviews();
+  outbox.setDraftFiles(props.conversation, { images: [], documents: [] });
 };
 
 const toggleAttachment = (event: MouseEvent) => {
@@ -234,7 +257,7 @@ const toggleAttachment = (event: MouseEvent) => {
 
   menuPosition.value = {
     top: rect.top - 115,
-    left: rect.left - 50,
+    left: Math.max(8, rect.left - 50),
   };
 
   items.value = [
@@ -271,14 +294,14 @@ const handleSendMessage = () => {
   scrollToDown();
 };
 
-const scrollToDown = async () => {
+const scrollToDown = async (behavior: ScrollBehavior = "smooth") => {
   await nextTick();
 
   if (!scrollMessage.value) return;
 
   scrollMessage.value.scrollTo({
     top: scrollMessage.value.scrollHeight,
-    behavior: "smooth",
+    behavior,
   });
 
   showScrollToBottom.value = false;
@@ -358,10 +381,13 @@ const syncMessages = async () => {
     const wasAtBottom =
       !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100;
 
+    // Scrolling down from the top would load the older page as well.
+    const behavior = isLoaded.value ? "smooth" : "instant";
+
     messages.value = [...history, ...latest, ...arrived];
     isLoaded.value = true;
 
-    if (wasAtBottom) scrollToDown();
+    if (wasAtBottom) scrollToDown(behavior);
   } catch (error) {
     console.error(error);
   }
@@ -542,13 +568,24 @@ watch(
   () => load(),
 );
 
+/**
+ * The bar above the messages and the chosen files below them take room away. The
+ * newest message stays in view then.
+ */
+const resizeObserver = new ResizeObserver(() => {
+  const el = scrollMessage.value;
+  if (el && isAtBottom) el.scrollTop = el.scrollHeight;
+});
+
 onMounted(() => {
   scrollMessage.value?.addEventListener("scroll", handleScroll);
+  resizeObserver.observe(scrollMessage.value);
 });
 
 onUnmounted(() => {
   scrollMessage.value?.removeEventListener("scroll", handleScroll);
-  clearAllPending();
+  resizeObserver.disconnect();
+  releasePreviews();
 });
 </script>
 
@@ -592,7 +629,7 @@ onUnmounted(() => {
           >
             <div class="flex items-center justify-center">
               <span class="text-[10px] font-semibold text-neutral-textMuted">
-                {{ toTitleCase(formatDate(message?.timestamp, false)) }}
+                {{ formatDay(message?.timestamp) }}
               </span>
             </div>
           </div>
@@ -610,7 +647,7 @@ onUnmounted(() => {
 
         <!-- Message Chat -->
         <div
-          class="px-12 pt-4 pb-2"
+          class="px-4 md:px-12 pt-4 pb-2"
           :class="`${selectedMessageIds?.includes(message?.id) ? 'bg-[#2563eb26]' : ''}`"
         >
           <div
@@ -623,7 +660,7 @@ onUnmounted(() => {
                 (message?.content || message?.attachments?.length)
               "
               @contextmenu.prevent="toggleMessageSelection(message?.id)"
-              :class="`max-w-[80%] min-w-30 px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
+              :class="`max-w-[80%] min-w-30 wrap-anywhere px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
             >
               <div v-if="message?.sender_id !== auth?.user?.user_id">
                 <span class="text-xs font-semibold text-neutral-textMain">
@@ -692,7 +729,7 @@ onUnmounted(() => {
       >
         <Button
           v-if="showScrollToBottom"
-          @click="scrollToDown"
+          @click="scrollToDown()"
           rounded
           class="absolute! bottom-20 right-4 shadow-xl z-50 bg-primary! text-primary-contrast! border! border-neutral-300!"
         >
@@ -755,7 +792,7 @@ onUnmounted(() => {
                 <!-- Remove button -->
                 <button
                   @click="removePendingImage(i)"
-                  class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all opacity-0 group-hover:opacity-100 cursor-pointer z-10"
+                  class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 cursor-pointer z-10"
                 >
                   <Icon icon="material-symbols:close" class="size-3" />
                 </button>
@@ -803,7 +840,7 @@ onUnmounted(() => {
                 <!-- Remove -->
                 <button
                   @click="removePendingFile(i)"
-                  class="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 text-red-500 flex items-center justify-center transition-all cursor-pointer shrink-0"
+                  class="opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 text-red-500 flex items-center justify-center transition-all cursor-pointer shrink-0"
                 >
                   <Icon icon="material-symbols:close" class="size-3.5" />
                 </button>

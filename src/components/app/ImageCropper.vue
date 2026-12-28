@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useEscape } from "@/composables/useEscape";
 import { Cropper, CircleStencil } from "vue-advanced-cropper";
 import "vue-advanced-cropper/dist/style.css";
 
@@ -26,6 +27,11 @@ const zoomImage = (value: number) => {
 
   cropper.value?.zoom(zoom.value);
 };
+
+useEscape(
+  () => props.visible,
+  () => emit("close"),
+);
 
 const save = () => {
   const result = cropper.value?.getResult();
@@ -72,6 +78,7 @@ const save = () => {
         ref="cropper"
         class="h-full w-full"
         :src="image"
+        :canvas="{ maxWidth: 1024, maxHeight: 1024 }"
         image-restriction="stencil"
         :stencil-component="CircleStencil"
         :stencil-props="{

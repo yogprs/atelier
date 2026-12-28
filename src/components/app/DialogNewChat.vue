@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import NewChat from "./NewChat.vue";
 import { Icon } from "@iconify/vue";
 import GroupMembers from "./GroupMembers.vue";
 import NewGroup from "./NewGroup.vue";
+import { useEscape } from "@/composables/useEscape";
+import { useRoomStore } from "@/stores/room";
 
 interface Props {
   persistent?: boolean;
@@ -16,6 +18,8 @@ const props = withDefaults(defineProps<Props>(), {
 const visible = defineModel<boolean>("visible", {
   default: false,
 });
+
+const roomStore = useRoomStore();
 
 const viewType = ref<"direct" | "groupMember" | "group">("direct");
 // const title = ref<"New Chat" | "New Group">("New Chat");
@@ -31,7 +35,6 @@ const title = computed(() => {
 
 const close = () => {
   visible.value = false;
-  viewType.value = "direct";
 };
 
 const backAction = () => {
@@ -43,6 +46,15 @@ const onBackdropClick = () => {
     close();
   }
 };
+
+useEscape(visible, onBackdropClick);
+
+// Every new chat or group starts from the beginning.
+watch(visible, (isVisible) => {
+  if (isVisible) return;
+  viewType.value = "direct";
+  roomStore.setSelectedMembers([]);
+});
 
 const setType = (type: "direct" | "groupMember" | "group") => {
   viewType.value = type;
@@ -65,7 +77,7 @@ const setType = (type: "direct" | "groupMember" | "group") => {
         @click.self="onBackdropClick"
       >
         <div
-          class="w-full max-w-lg rounded-xl bg-neutral-bg shadow-xl"
+          class="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-neutral-bg shadow-xl"
           role="dialog"
           aria-modal="true"
         >
