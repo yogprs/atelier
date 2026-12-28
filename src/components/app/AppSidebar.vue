@@ -5,7 +5,14 @@ import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
 import type { OwnProfile } from "@/types/user";
 import { Icon } from "@iconify/vue";
-import { Button, Popover, ToggleSwitch, Divider, useToast } from "primevue";
+import {
+  Button,
+  Popover,
+  ToggleSwitch,
+  Divider,
+  useConfirm,
+  useToast,
+} from "primevue";
 import AvatarImage from "./AvatarImage.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -15,6 +22,7 @@ const router = useRouter();
 
 const auth = useAuthStore();
 const toast = useToast();
+const confirm = useConfirm();
 
 const profile = ref<OwnProfile>();
 const currentRoute = computed(() => route.path);
@@ -63,6 +71,48 @@ const handleLogout = async () => {
     summary: "Could not log out. You are still signed in.",
     detail: "Check your connection and try again.",
     life: 5000,
+  });
+};
+
+const logoutEverywhere = async () => {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  const done = await auth.logoutEverywhere();
+  loggingOut.value = false;
+  if (done) return;
+
+  toast.add(
+    auth.isAuthenticated
+      ? {
+          severity: "error",
+          summary: "Could not log out. You are still signed in everywhere.",
+          detail: "Check your connection and try again.",
+          life: 5000,
+        }
+      : {
+          severity: "warn",
+          summary: "Your session here had already ended.",
+          detail: "Log in again to log out your other devices.",
+          life: 8000,
+        },
+  );
+};
+
+const confirmLogoutEverywhere = () => {
+  op.value.hide();
+  confirm.require({
+    header: "Log out of all devices?",
+    message:
+      "You will have to log in again on every phone and browser, including this one.",
+    accept: logoutEverywhere,
+    defaultFocus: "reject",
+    rejectProps: {
+      label: "Cancel",
+      severity: "secondary",
+      text: true,
+      class: "text-neutral-600!",
+    },
+    acceptProps: { label: "Log out", severity: "danger" },
   });
 };
 
@@ -245,6 +295,14 @@ onMounted(() => {
               >
                 <Icon icon="lucide:log-out" class="size-4" />
                 <span class="text-sm font-medium">Logout</span>
+              </Button>
+              <Button
+                unstyled
+                @click="confirmLogoutEverywhere"
+                class="flex items-center gap-3 p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors w-full text-left cursor-pointer group"
+              >
+                <Icon icon="lucide:monitor-smartphone" class="size-4" />
+                <span class="text-sm font-medium">Log out of all devices</span>
               </Button>
             </div>
           </div>

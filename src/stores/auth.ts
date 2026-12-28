@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import router from "@/router";
+import { appConfig } from "../config";
 import apiClient, { setSessionExpiredCallback } from "../lib/apiClient";
 import {
   changeSession,
@@ -91,6 +92,26 @@ export const useAuthStore = defineStore("auth", {
             signal,
           }),
         );
+      } catch (error) {
+        console.error(error);
+        return false;
+      }
+
+      await this.endSession();
+      return true;
+    },
+
+    /**
+     * Sign out on every device. False when nothing was signed out, or when this
+     * session was over before.
+     */
+    async logoutEverywhere(): Promise<boolean> {
+      try {
+        // Not in changeSession: this can need a refresh, which would wait for it.
+        // A refresh that answers late brings back nothing, its session is over.
+        await apiClient.post("/users/logout-all?platform=web", undefined, {
+          signal: AbortSignal.timeout(appConfig.DEFAULT_TIMEOUT),
+        });
       } catch (error) {
         console.error(error);
         return false;
