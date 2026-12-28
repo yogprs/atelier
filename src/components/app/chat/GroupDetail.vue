@@ -13,7 +13,8 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import ImageCropper from "@/components/app/ImageCropper.vue";
 import DialogSearchMember from "../DialogSearchMember.vue";
-import { getPictureProblem } from "@/utils/pictureCheck";
+import { useEscape } from "@/composables/useEscape";
+import { getPictureProblem, PICTURE_TYPES } from "@/utils/pictureCheck";
 
 interface MenuItem {
   label: string;
@@ -61,6 +62,10 @@ const menuPosition = ref({
 });
 
 const items = ref<MenuItem[]>([]);
+
+useEscape(visibleMenu, () => {
+  visibleMenu.value = false;
+});
 
 const groupMembers = computed(() => {
   const userId = auth.session?.user?.user_id;
@@ -352,9 +357,10 @@ const confirmTransfer = (member: RoomMember) => {
 };
 
 const confirmLeave = () => {
+  const who = roomStore.roomDetail?.is_private ? "an admin" : "a member";
   askFirst(
     "Exit group",
-    `Leave ${roomStore.roomDetail?.name}? Only an admin can add you again.`,
+    `Leave ${roomStore.roomDetail?.name}? You can only come back when ${who} adds you again.`,
     "Exit",
     leaveGroup,
   );
@@ -476,7 +482,7 @@ onUnmounted(() => {
           ref="fileInput"
           type="file"
           class="hidden"
-          accept="image/*"
+          :accept="PICTURE_TYPES.join()"
           @change="handleFileChange"
         />
       </div>

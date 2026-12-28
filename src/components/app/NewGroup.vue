@@ -11,7 +11,7 @@ import type { BodyCreateGroup } from "@/types/room.ts";
 import apiClient, { ApiError, getErrorReason } from "@/lib/apiClient.ts";
 import type { ApiResponse } from "@/types/general.ts";
 import { useRoomStore } from "@/stores/room.ts";
-import { getPictureProblem } from "@/utils/pictureCheck.ts";
+import { getPictureProblem, PICTURE_TYPES } from "@/utils/pictureCheck.ts";
 
 const emit = defineEmits<{
   (e: "visible", visible: boolean): void;
@@ -183,7 +183,7 @@ onUnmounted(() => {
           ref="fileInput"
           type="file"
           class="hidden"
-          accept="image/*"
+          :accept="PICTURE_TYPES.join()"
           @change="handleFileChange"
         />
       </div>
