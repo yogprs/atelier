@@ -59,6 +59,7 @@ const routes: Readonly<RouteRecordRaw[]> = [
   {
     path: "/auth",
     name: "authLayout",
+    redirect: { name: "loginView" },
     component: page(() => import("@/layouts/AuthLayout.vue")),
     children: [
       {
@@ -83,6 +84,7 @@ const routes: Readonly<RouteRecordRaw[]> = [
   {
     path: "/app",
     name: "appLayout",
+    redirect: { name: "chatsView" },
     meta: { requiresAuth: true },
     component: page(() => import("@/layouts/AppLayout.vue")),
     children: [
@@ -98,6 +100,11 @@ const routes: Readonly<RouteRecordRaw[]> = [
         component: page(() => import("@/views/app/PersonView.vue")),
       },
     ],
+  },
+  {
+    path: "/:missing(.*)*",
+    name: "notFoundView",
+    component: page(() => import("@/views/NotFoundView.vue")),
   },
 ];
 
