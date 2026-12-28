@@ -1,6 +1,5 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import { readSessionUser } from "@/services/auth/sessionUser";
-import { rememberOAuthStart } from "@/services/oauth/oauthHistory";
 import { startOAuth } from "@/services/oauth/oauthService";
 import type { OAuthProvider } from "@/types/oauth";
 
@@ -11,7 +10,6 @@ export function useOAuthRedirect() {
   const redirectTo = (provider: OAuthProvider): void => {
     if (redirectingTo.value) return;
     redirectingTo.value = provider;
-    rememberOAuthStart();
     startOAuth(provider);
   };
 

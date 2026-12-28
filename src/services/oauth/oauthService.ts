@@ -3,6 +3,7 @@ import apiClient, { ApiError } from "@/lib/apiClient";
 import { changeSession } from "@/services/auth/refreshService";
 import type { WebSession } from "@/types/auth";
 import type { OAuthProvider } from "@/types/oauth";
+import { openProvider } from "./oauthHistory";
 
 const OAUTH_ORIGIN = appConfig.API_ORIGIN;
 
@@ -18,7 +19,7 @@ export function startOAuth(provider: OAuthProvider): void {
   // always send platform=web explicitly. Because this is a full navigation,
   // a misconfigured server that answers 400 invalid_platform is rendered by
   // the browser; the app itself never sends another platform value.
-  window.location.assign(`${OAUTH_ORIGIN}/api/auth/${provider}?platform=web`);
+  openProvider(`${OAUTH_ORIGIN}/api/auth/${provider}?platform=web`);
 }
 
 /**

@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import {
-  historyPosition,
-  returnToOAuthStart,
-} from "@/services/oauth/oauthHistory";
+import { returnToOAuthStart } from "@/services/oauth/oauthHistory";
 import {
   exchangeOAuthCode,
   oauthErrorFrom,
@@ -25,15 +22,25 @@ const errorMessage = ref("");
 
 let handled = false;
 
-// Read before clearCallbackParams() replaces the history state.
-const callbackPosition = historyPosition();
-
 /** Drop the one-time code from the address bar and history. */
 const clearCallbackParams = () => {
   window.history.replaceState({}, document.title, window.location.pathname);
 };
 
-const fail = (code: string | null, message?: string | null) => {
+/** A session can exist here when a sign-in that worked is opened again. */
+const openExistingSession = async () => {
+  await auth.init();
+  if (!auth.isAuthenticated) return false;
+  await router.replace("/app/chats");
+  return true;
+};
+
+const fail = async (code: string | null, message?: string | null) => {
+  // What the server says to everything that was already used. The first time may
+  // have worked: the provider can send the browser here twice for one sign-in.
+  const used = code === "oauth_failed" || code === "invalid_code";
+  if (used && (await openExistingSession())) return;
+
   status.value = "error";
   errorMessage.value = oauthErrorMessage(code, message);
 };
@@ -45,7 +52,7 @@ const finishSignIn = async (session: WebSession) => {
     websocket.connect();
     return router.replace("/app/chats");
   };
-  if (returnToOAuthStart(callbackPosition, openChats)) return;
+  if (returnToOAuthStart(openChats)) return;
   await openChats();
 };
 
@@ -77,18 +84,14 @@ onMounted(async () => {
   clearCallbackParams();
 
   if (error) {
-    fail(error, errorDetail);
+    await fail(error, errorDetail);
     return;
   }
 
   if (!code) {
     // A callback that was already handled, opened again from the history.
-    await auth.init();
-    if (auth.isAuthenticated) {
-      await router.replace("/app/chats");
-      return;
-    }
-    fail("missing_code");
+    if (await openExistingSession()) return;
+    await fail("missing_code");
     return;
   }
 
@@ -96,14 +99,14 @@ onMounted(async () => {
     const session = await exchangeOAuthCode(code);
 
     if (!session?.user) {
-      fail("exchange_failed");
+      await fail("exchange_failed");
       return;
     }
 
     await finishSignIn(session);
   } catch (err) {
     const parsed = oauthErrorFrom(err);
-    fail(parsed.code, parsed.message);
+    await fail(parsed.code, parsed.message);
   }
 });
 </script>
