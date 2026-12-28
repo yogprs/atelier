@@ -71,10 +71,10 @@ const emit = defineEmits<{
     </div>
 
     <!-- About -->
-    <div class="px-6 py-4 mb-2 shadow-sm">
+    <div v-if="person.about" class="px-6 py-4 mb-2 shadow-sm">
       <h3 class="text-sm mb-1">About</h3>
-      <p class="text-base">
-        {{ person.about || "Hey there! I am using WhatsApp." }}
+      <p class="text-base whitespace-pre-line wrap-break-word">
+        {{ person.about }}
       </p>
     </div>
 

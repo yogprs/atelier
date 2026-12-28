@@ -700,6 +700,7 @@ onUnmounted(() => {
             >
               <span v-if="message.error">{{ message.error }}</span>
               <button
+                v-if="!message.refused"
                 type="button"
                 class="cursor-pointer hover:underline"
                 @click="outbox.retry(message.id)"

@@ -107,6 +107,7 @@ export const useOutboxStore = defineStore("outbox", {
       if (item?.status !== "failed") return;
       item.status = "sending";
       item.error = undefined;
+      item.refused = false;
       this.enqueue(id, item.conversation);
     },
 
@@ -204,12 +205,15 @@ export const useOutboxStore = defineStore("outbox", {
         console.error(error);
         item.status = "failed";
         item.retryable = isTemporary(error);
-        // A refused direct chat means a block, and nobody is told that they are blocked.
-        const isBlocked =
+        // A refused direct chat means a block, by either side. Nobody is told that they
+        // are blocked, so the text says as much to both.
+        item.refused =
           item.target_user_id !== null &&
           error instanceof ApiError &&
           error.status === 403;
-        if (item.files.length > 0 && !item.retryable && !isBlocked) {
+        if (item.refused) {
+          item.error = "Not sent. This person can't be contacted.";
+        } else if (item.files.length > 0 && !item.retryable) {
           item.error = (error as ApiError).message;
         }
       }

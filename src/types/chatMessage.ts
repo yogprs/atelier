@@ -46,6 +46,8 @@ export interface Message {
   status?: "sending" | "failed";
   /** Why sending failed, when trying again will not simply help. */
   error?: string;
+  /** The server will never take it, so trying again is not offered. */
+  refused?: boolean;
 }
 
 export interface PendingMessage {
