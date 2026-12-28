@@ -5,6 +5,7 @@ import {
   type RouteRecordRaw,
 } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { useProfileStore } from "@/stores/profile";
 
 /** Names the page that opened a missing page from the server. */
 const RELOADED_BY = "reloaded_by";
@@ -104,6 +105,19 @@ const routes: Readonly<RouteRecordRaw[]> = [
         name: "blockedView",
         component: page(() => import("@/views/app/BlockedView.vue")),
       },
+      {
+        path: "reports",
+        name: "reportsView",
+        meta: { staffOnly: true },
+        component: page(() => import("@/views/app/ReportsView.vue")),
+      },
+      {
+        path: "reports/:type(user|group)/:id",
+        name: "reportCaseView",
+        meta: { staffOnly: true },
+        props: true,
+        component: page(() => import("@/views/app/ReportCaseView.vue")),
+      },
     ],
   },
   {
@@ -126,6 +140,17 @@ router.afterEach((_to, _from, failure) => {
   if (!failure) sessionStorage.removeItem(RELOADED_BY);
 });
 
+/** Only decides what is shown. The server refuses everyone else by itself. */
+const isStaff = async (): Promise<boolean> => {
+  const own = useProfileStore();
+  try {
+    if (!own.profile) await own.load();
+  } catch (error) {
+    console.error(error);
+  }
+  return own.isStaff;
+};
+
 // The landing page and /auth/callback have no meta, so they never wait for the
 // session and never redirect. The callback has to stay to show OAuth errors.
 router.beforeEach(async (to) => {
@@ -138,6 +163,9 @@ router.beforeEach(async (to) => {
     return { name: "loginView", replace: true };
   }
   if (to.meta.guestOnly && auth.isAuthenticated) {
+    return { name: "chatsView", replace: true };
+  }
+  if (to.meta.staffOnly && !(await isStaff())) {
     return { name: "chatsView", replace: true };
   }
 });

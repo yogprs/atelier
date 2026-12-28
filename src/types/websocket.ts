@@ -25,7 +25,7 @@ export interface WsIncomingMessage {
   message_id?: string;
   /**
    * new_room, room_updated or room_removed, with only a room_id. relation_updated has
-   * no room, and a RelationUpdate as its data.
+   * no room, and a RelationUpdate as its data. account_notice has neither.
    */
   type?: string;
   body?: string;
@@ -42,5 +42,7 @@ export interface WebSocketState {
   isConnected: boolean;
   /** Increases when events may have been missed, mostly after a reconnect. */
   reconnectCount: number;
+  /** Increases when there is a notice to load. */
+  noticeCount: number;
   socket: WebSocket | null;
 }

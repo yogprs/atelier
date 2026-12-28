@@ -37,6 +37,7 @@ export const useWebSocketStore = defineStore("websocket", {
 
     isConnected: false,
     reconnectCount: 0,
+    noticeCount: 0,
   }),
 
   actions: {
@@ -103,6 +104,10 @@ export const useWebSocketStore = defineStore("websocket", {
         // Not about a room, so the views of chats have nothing to load.
         if (parsed?.type === "relation_updated") {
           useRelationStore().publish(parsed.data as unknown as RelationUpdate);
+          return;
+        }
+        if (parsed?.type === "account_notice") {
+          this.noticeCount++;
           return;
         }
 

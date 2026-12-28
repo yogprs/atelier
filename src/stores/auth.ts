@@ -17,6 +17,7 @@ import type { WebSession } from "../types/auth";
 import type { AuthSession } from "../types/general";
 import { useOutboxStore } from "./outbox";
 import { useRoomStore } from "./room";
+import { useProfileStore } from "./profile";
 import { useWebSocketStore } from "./websocket";
 
 interface AuthState {
@@ -31,6 +32,7 @@ let initPromise: Promise<void> | null = null;
 function resetUserState(): void {
   useWebSocketStore().disconnect();
   useRoomStore().$reset();
+  useProfileStore().$reset();
   useOutboxStore().clear();
 }
 

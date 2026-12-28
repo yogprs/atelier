@@ -15,4 +15,6 @@ export interface OwnProfile {
   email: string;
   about: string | null;
   avatar: string | null;
+  /** May look at reports and decide about them. */
+  is_staff: boolean;
 }
