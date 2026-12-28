@@ -779,6 +779,9 @@ onUnmounted(() => {
                   }}
                 </p>
               </div>
+              <p v-if="member.is_blocked" class="text-xs text-red-500">
+                Blocked
+              </p>
             </div>
           </div>
           <div

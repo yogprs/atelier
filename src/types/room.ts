@@ -21,6 +21,8 @@ export interface RoomMember {
   avatar_url: string;
   role: "admin" | "member";
   joined_at: string;
+  /** Blocked by the signed-in user. Nobody sees who blocked them. */
+  is_blocked?: boolean;
 }
 
 export interface RoomDetail {

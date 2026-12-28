@@ -11,6 +11,7 @@ import apiClient from "@/lib/apiClient";
 import { getPerson } from "@/services/contacts/contactService";
 import { useAuthStore } from "@/stores/auth";
 import { useOutboxStore } from "@/stores/outbox";
+import { applyRelation, useRelationUpdates } from "@/stores/relation";
 import { useRoomStore } from "@/stores/room";
 import { useWebSocketStore } from "@/stores/websocket";
 import type { ApiResponse } from "@/types/general";
@@ -49,6 +50,13 @@ const loading = ref<boolean>();
 // const roomDetail = ref<RoomDetail | null>();
 const userDetail = ref<Person | null>(null);
 const { busy, add, remove, block, unblock } = usePersonActions(userDetail);
+useRelationUpdates((update) => {
+  const member = roomStore.roomDetail?.members?.find(
+    ({ user_id }) => user_id === update.user_id,
+  );
+  // Being a contact is not shown there.
+  if (member) applyRelation(member, { ...update, is_contact: undefined });
+});
 const showDialog = ref(false);
 const showDetail = ref(false);
 
@@ -304,6 +312,7 @@ watch(
   () => {
     getRooms();
     refreshGroup();
+    getUser();
     outbox.retryAll();
   },
 );

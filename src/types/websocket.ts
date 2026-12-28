@@ -23,7 +23,10 @@ export interface WsIncomingMessage {
   sender_name?: string; // `json:"sender_name,omitempty"`
   reply_to?: string | null; // `json:"reply_to,omitempty"` (UUID as string)
   message_id?: string;
-  /** new_room, room_updated or room_removed, with only a room_id. */
+  /**
+   * new_room, room_updated or room_removed, with only a room_id. relation_updated has
+   * no room, and a RelationUpdate as its data.
+   */
   type?: string;
   body?: string;
   title?: string;

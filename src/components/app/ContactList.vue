@@ -8,6 +8,7 @@ import PersonRow from "./PersonRow.vue";
 const props = defineProps<{
   /** Filters the contacts. `findPeople` looks for it among everyone else. */
   search: string;
+  forGroup?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -55,6 +56,7 @@ onMounted(loadContacts);
         v-for="person in group"
         :key="person.id"
         :person="person"
+        :for-group="forGroup"
         @click="emit('select', person)"
       />
     </div>
@@ -93,6 +95,7 @@ onMounted(loadContacts);
           v-for="person in otherPeople"
           :key="person.id"
           :person="person"
+          :for-group="forGroup"
           @click="emit('select', person)"
         />
         <p

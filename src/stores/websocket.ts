@@ -3,6 +3,7 @@ import { markRaw } from "vue";
 import { appConfig } from "@/config";
 import { refreshSession } from "@/services/auth/refreshService";
 import { useAuthStore } from "./auth";
+import { useRelationStore, type RelationUpdate } from "./relation";
 import type {
   BroadcastMessage,
   WebSocketState,
@@ -98,6 +99,12 @@ export const useWebSocketStore = defineStore("websocket", {
         // Calls ring on every device of the user, but the web cannot take one. Views
         // reload on each event, and a single call sends dozens.
         if (parsed?.type?.startsWith("call")) return;
+
+        // Not about a room, so the views of chats have nothing to load.
+        if (parsed?.type === "relation_updated") {
+          useRelationStore().publish(parsed.data as unknown as RelationUpdate);
+          return;
+        }
 
         const msg: BroadcastMessage = {
           room_id: parsed?.room_id,

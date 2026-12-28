@@ -210,6 +210,9 @@ watch(
                         <p class="text-sm font-medium truncate">
                           {{ member.username }}
                         </p>
+                        <p v-if="member.is_blocked" class="text-xs text-red-500">
+                          Blocked
+                        </p>
                       </div>
 
                       <div class="ml-auto flex shrink-0 items-center gap-2">
