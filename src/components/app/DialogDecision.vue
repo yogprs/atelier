@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Button, Dialog, Textarea } from "primevue";
+import { useBackCloses } from "@/composables/useBackCloses";
 import { ApiError, getErrorReason } from "@/lib/apiClient";
 import {
   decide,
@@ -43,6 +44,8 @@ const visible = computed({
     if (!isVisible && !saving.value) action.value = null;
   },
 });
+
+useBackCloses(visible);
 
 const inDays = (count: number) => (count === 1 ? "1 day" : `${count} days`);
 
