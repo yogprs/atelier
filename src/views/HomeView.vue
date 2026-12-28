@@ -239,7 +239,7 @@ onUnmounted(() => {
             <div class="flex items-center gap-5">
               <button
                 type="button"
-                class="hidden sm:inline text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+                class="text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
                 @click="navigateToLogin"
               >
                 Log in
