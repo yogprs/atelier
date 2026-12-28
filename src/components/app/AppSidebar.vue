@@ -57,6 +57,11 @@ const toggleProfileMenu = (event: Event) => {
   op.value.toggle(event);
 };
 
+const openBlocked = () => {
+  op.value.hide();
+  router.push({ name: "blockedView" });
+};
+
 const loggingOut = ref(false);
 
 const handleLogout = async () => {
@@ -218,6 +223,20 @@ onMounted(() => {
                 <span
                   class="text-sm font-medium text-neutral-700 group-hover:text-primary-base"
                   >Edit Profile</span
+                >
+              </Button>
+              <Button
+                unstyled
+                @click="openBlocked"
+                class="flex items-center gap-3 p-2 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
+              >
+                <Icon
+                  icon="lucide:ban"
+                  class="text-neutral-500 size-4 group-hover:text-primary-base"
+                />
+                <span
+                  class="text-sm font-medium text-neutral-700 group-hover:text-primary-base"
+                  >Blocked people</span
                 >
               </Button>
               <Button

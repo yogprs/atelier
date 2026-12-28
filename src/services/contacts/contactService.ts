@@ -17,5 +17,6 @@ export const getPerson = async (id: string): Promise<Person | null> =>
 export const addContact = (id: string) => apiClient.put(`/contacts/${id}`);
 export const removeContact = (id: string) => apiClient.del(`/contacts/${id}`);
 
+export const getBlocked = () => getPeople("/blocks");
 export const blockPerson = (id: string) => apiClient.put(`/blocks/${id}`);
 export const unblockPerson = (id: string) => apiClient.del(`/blocks/${id}`);
