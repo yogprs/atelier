@@ -1,6 +1,5 @@
 import { appConfig } from "@/config";
 import type { WebSession } from "@/types/auth";
-import { clearOldTokens, getOldRefreshToken } from "./tokenService";
 
 /** Refresh lives at the API origin, outside the /api base used by REST calls. */
 const REFRESH_URL = `${appConfig.API_ORIGIN}/api/users/refresh?platform=web`;
@@ -59,28 +58,17 @@ export function refreshSession(): Promise<RefreshResult> {
 }
 
 async function requestRefresh(signal: AbortSignal): Promise<RefreshResult> {
-  const oldToken = getOldRefreshToken();
-
   const response = await fetch(REFRESH_URL, {
     credentials: "include",
-    headers: {
-      Accept: "application/json",
-      // Someone who signed in before the cookies existed stays signed in.
-      ...(oldToken && { Authorization: `Bearer ${oldToken}` }),
-    },
+    headers: { Accept: "application/json" },
     signal,
   });
 
-  if (response.status === 401) {
-    if (!oldToken) return "rejected";
-    clearOldTokens();
-    return requestRefresh(signal);
-  }
+  if (response.status === 401) return "rejected";
   if (!response.ok) return "unavailable";
 
   const session: WebSession = await response.json();
   if (!session.user?.user_id) return "unavailable";
 
-  clearOldTokens();
   return onRefreshed(session) ? "ok" : "unavailable";
 }

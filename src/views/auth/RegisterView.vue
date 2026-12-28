@@ -13,7 +13,7 @@ import {
 } from "primevue";
 import { reactive, ref } from "vue";
 import { zodResolver } from "@primevue/forms/resolvers/zod";
-import z from "zod";
+import z from "@/lib/zod";
 import { Icon } from "@iconify/vue";
 import { useOAuthRedirect } from "@/composables/useOAuthRedirect";
 import apiClient, { ApiError } from "@/lib/apiClient";

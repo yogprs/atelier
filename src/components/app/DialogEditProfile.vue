@@ -6,7 +6,7 @@ import AvatarImage from "./AvatarImage.vue";
 import apiClient, { getErrorReason } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
-import type { User } from "@/types/user";
+import type { OwnProfile } from "@/types/user";
 
 const visible = defineModel<boolean>("visible", {
   default: false,
@@ -17,7 +17,7 @@ const emit = defineEmits(["profileUpdated"]);
 const toast = useToast();
 const auth = useAuthStore();
 const isLoading = ref(false);
-const userProfile = ref<Partial<User>>({});
+const userProfile = ref<Partial<OwnProfile>>({});
 
 const form = ref({
   username: "",
@@ -31,10 +31,8 @@ const avatarFile = ref<File | null>(null);
 const getProfile = async () => {
   if (!auth.session?.user?.user_id) return;
   try {
-    const response = await apiClient.get<ApiResponse<User>>(
-      `/users/${auth.session?.user?.user_id}`,
-    );
-    userProfile.value = response.data as User;
+    const response = await apiClient.get<ApiResponse<OwnProfile>>("/users/me");
+    userProfile.value = response.data as OwnProfile;
     form.value.username = response.data?.username || "";
     form.value.about = response.data?.about || "";
     avatarPreview.value = response.data?.avatar || null;

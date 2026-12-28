@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { User } from "@/types/user";
+import type { SelectedMember } from "@/stores/room";
 import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
 import { Button, InputText } from "primevue";
@@ -7,13 +7,14 @@ import AvatarImage from "./AvatarImage.vue";
 import { nextTick, ref, watch } from "vue";
 
 interface UserBadgeProps {
-  data: Pick<User, "id" | "avatar" | "username">[];
+  data: SelectedMember[];
 }
 
 const props = defineProps<UserBadgeProps>();
 
 const emit = defineEmits<{
   (e: "remove", id: string): void;
+  (e: "submit"): void;
 }>();
 
 const search = defineModel<string>("search");
@@ -23,7 +24,7 @@ const scrollMembers = ref<any>(null);
 //   return props.data;
 // });
 
-const users = ref<Pick<User, "id" | "avatar" | "username">[]>();
+const users = ref<SelectedMember[]>();
 
 const removeUser = (id: string) => {
   emit("remove", id);
@@ -97,14 +98,15 @@ watch(
           </Button>
         </div>
       </div>
-      <Form class="w-full pb-4">
+      <Form class="w-full pb-4" @submit="emit('submit')">
         <InputText
           v-model="search"
           name="user"
           type="text"
-          placeholder="Search Contacts..."
-          aria-label="Search contacts"
+          placeholder="Search a contact, or a full username or email"
+          aria-label="Search people"
           autocomplete="off"
+          maxlength="100"
           fluid
           size="small"
           class="flex-1 bg-transparent! border-0 shadow-none text-black/70! placeholder:text-black/50!"

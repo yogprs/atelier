@@ -24,7 +24,7 @@ app.use(PrimeVue, {
   },
 });
 app.directive("tooltip", Tooltip);
-// Restore the session from stored tokens. Route guards wait for this.
+// Restore the session. Route guards wait for this.
 void useAuthStore().init();
 app.use(router);
 app.mount("#app");

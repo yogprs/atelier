@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { useContacts } from "@/composables/useContacts";
+import { ref } from "vue";
+import { useRouter } from "vue-router";
 import { useRoomStore } from "@/stores/room";
+import type { Person } from "@/types/user";
 import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
 import { Button, InputGroup, InputText } from "primevue";
-import AvatarImage from "./AvatarImage.vue";
-import { onMounted } from "vue";
+import ContactList from "./ContactList.vue";
 
 const emit = defineEmits<{
   (e: "change-type", title: "direct" | "groupMember" | "group"): void;
@@ -13,34 +14,36 @@ const emit = defineEmits<{
 }>();
 
 const roomStore = useRoomStore();
-const { search, groupedContacts, emptyMessage, loadContacts } = useContacts();
+const router = useRouter();
+
+const search = ref("");
+const contactList = ref<InstanceType<typeof ContactList>>();
 
 const handleNewGroup = () => {
   emit("change-type", "groupMember");
 };
 
-const toggleUser = (userId: string) => {
-  roomStore.setSelectedRoom({
-    id: null,
-    targetUserId: userId,
-    roomType: "direct",
-  });
+const openPerson = (person: Person) => {
+  // Show who it is first, when they were found by name and are not saved.
+  if (person.is_contact) roomStore.openDirectChat(person.id);
+  else router.push({ name: "personView", params: { id: person.id } });
 
   emit("visible", false);
 };
-
-onMounted(() => {
-  loadContacts();
-});
 </script>
 
 <template>
   <div class="px-6 py-5">
-    <Form class="h-12.5 px-2">
+    <Form class="h-12.5 px-2" @submit="contactList?.findPeople()">
       <InputGroup
         class="bg-neutral-inputBg! border border-neutral-300 text-neutral-400! rounded-xl h-12 overflow-hidden px-2 items-center shadow"
       >
-        <Button unstyled class="flex gap-4 p-2 my-1 items-center rounded-xl">
+        <Button
+          type="submit"
+          unstyled
+          aria-label="Find on Atelier"
+          class="flex gap-4 p-2 my-1 items-center rounded-xl cursor-pointer"
+        >
           <template #icon>
             <span>
               <Icon icon="material-symbols:search" class="size-6" />
@@ -53,9 +56,10 @@ onMounted(() => {
           name="search"
           type="text"
           fluid
-          placeholder="Search Contacts..."
-          aria-label="Search contacts"
+          placeholder="Search a contact, or a full username or email"
+          aria-label="Search people"
           autocomplete="off"
+          maxlength="100"
           size="small"
           class="flex-1 bg-transparent border-0 shadow-none text-black/70! placeholder:text-black/50!"
           :pt="{
@@ -93,77 +97,12 @@ onMounted(() => {
     </div>
 
     <div class="px-2 overflow-hidden">
-      <div
-        class="scroll-user bg-neutral-inputBg shadow border border-neutral-300 rounded-xl mb-4 h-fit max-h-84 overflow-y-auto"
-      >
-        <p
-          v-if="emptyMessage"
-          role="status"
-          class="px-4 py-6 text-center text-sm text-neutral-500"
-        >
-          {{ emptyMessage }}
-        </p>
-
-        <div v-for="(group, letter) in groupedContacts" :key="letter">
-          <!-- Header Huruf -->
-          <div
-            class="sticky top-0 z-10 bg-neutral-inputBg px-4 py-2 text-xs font-semibold text-neutral-500"
-          >
-            {{ letter }}
-          </div>
-
-          <!-- User -->
-          <div v-for="user in group" :key="user.id">
-            <Button
-              @click="toggleUser(user.id)"
-              unstyled
-              class="w-full hover:bg-neutral-border/50 transition-colors cursor-pointer"
-            >
-              <div
-                class="relative flex items-center gap-3 px-4 py-3 border-b border-neutral-300"
-              >
-                <div
-                  class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
-                >
-                  <!-- <Icon icon="ion:people" class="size-6" /> -->
-                  <AvatarImage
-                    :src="user.avatar"
-                    :alt="`avatar-${user.username}`"
-                  />
-                </div>
-
-                <div class="flex flex-col items-start min-w-0">
-                  <p class="text-sm font-medium truncate">
-                    {{ user.username }}
-                  </p>
-                  <p class="text-xs truncate">{{ user.email }}</p>
-                </div>
-              </div>
-            </Button>
-          </div>
-        </div>
-      </div>
+      <ContactList
+        ref="contactList"
+        class="max-h-84"
+        :search="search"
+        @select="openPerson"
+      />
     </div>
   </div>
 </template>
-
-<style scoped>
-.scroll-user::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.scroll-user::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 4px;
-}
-
-.scroll-user::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 4px;
-}
-
-.scroll-user::-webkit-scrollbar-thumb:hover {
-  background: #555;
-}
-</style>

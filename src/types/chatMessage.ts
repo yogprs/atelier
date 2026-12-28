@@ -1,5 +1,5 @@
 import type { RoomDetail } from "./room";
-import type { User } from "./user";
+import type { Person } from "./user";
 
 export interface ChatMessageProps {
   /** `conversationKey` of this chat. Also use it as the component key. */
@@ -14,7 +14,7 @@ export type RoomDetailHeader = Pick<
   "id" | "avatar" | "members" | "room_type" | "name" | "member_count"
 >;
 
-export type UserDetailHeader = Pick<User, "id" | "username" | "avatar">;
+export type UserDetailHeader = Pick<Person, "id" | "username" | "avatar">;
 
 /** `mixed` is a message with both images and other files. */
 export type MessageType = "system" | "text" | "image" | "file" | "mixed";

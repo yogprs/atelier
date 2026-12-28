@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   (e: "menu", event: MouseEvent, member: RoomMember): void;
+  (e: "open", member: RoomMember): void;
 }>();
 
 const visible = defineModel<boolean>("visible", {
@@ -34,11 +35,7 @@ const groupedUsers = computed(() => {
   const query = searchModel.value.trim().toLowerCase();
 
   const sorted = (roomStore.roomDetail?.members ?? [])
-    .filter(
-      (member) =>
-        member.username.toLowerCase().includes(query) ||
-        member.email.toLowerCase().includes(query),
-    )
+    .filter((member) => member.username.toLowerCase().includes(query))
     .sort((a, b) => a.username.localeCompare(b.username));
 
   return sorted.reduce(
@@ -192,6 +189,7 @@ watch(
                   <Button
                     unstyled
                     class="group w-full rounded-xl hover:bg-neutral-border/50 transition-colors cursor-pointer"
+                    @click="emit('open', member)"
                     @contextmenu.prevent="emit('menu', $event, member)"
                   >
                     <div class="relative flex items-center gap-3 px-4 py-3">
@@ -209,7 +207,6 @@ watch(
                         <p class="text-sm font-medium truncate">
                           {{ member.username }}
                         </p>
-                        <p class="text-xs truncate">{{ member.email }}</p>
                       </div>
 
                       <div class="ml-auto flex shrink-0 items-center gap-2">

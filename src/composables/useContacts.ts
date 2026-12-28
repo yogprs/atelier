@@ -1,56 +1,57 @@
-import { computed, ref } from "vue";
-import apiClient from "@/lib/apiClient";
-import { useAuthStore } from "@/stores/auth";
-import type { ApiResponse } from "@/types/general";
-import type { User } from "@/types/user";
+import { computed, ref, watch, type Ref } from "vue";
+import { getErrorReason } from "@/lib/apiClient";
+import { getContacts, searchPeople } from "@/services/contacts/contactService";
+import type { Person } from "@/types/user";
 
-/** The people the current user can chat with, searchable and grouped by letter. */
-export function useContacts() {
-  const auth = useAuthStore();
-
-  const search = ref("");
-  const users = ref<User[]>([]);
+/**
+ * The saved contacts, filtered by `search` and grouped by letter. `findPeople` looks
+ * for the same text among everyone else.
+ */
+export function useContacts(search: Ref<string>) {
+  const contacts = ref<Person[]>([]);
   const status = ref<"loading" | "ready" | "failed">("loading");
 
-  // The API lists every user, and a chat with yourself is refused.
-  const contacts = computed(() =>
-    users.value.filter((user) => user.id !== auth.user?.user_id),
-  );
+  const found = ref<Person[]>([]);
+  const searchStatus = ref<"idle" | "searching" | "done" | "failed">("idle");
+  const searchError = ref("");
+
+  const term = computed(() => search.value.trim());
+
+  const matches = computed(() => {
+    const query = term.value.toLowerCase();
+    return contacts.value
+      .filter((person) => person.username.toLowerCase().includes(query))
+      .sort((a, b) => a.username.localeCompare(b.username));
+  });
 
   const groupedContacts = computed(() => {
-    const query = search.value.trim().toLowerCase();
-    const groups: Record<string, User[]> = {};
-
-    contacts.value
-      .filter(
-        (user) =>
-          user.username.toLowerCase().includes(query) ||
-          user.email.toLowerCase().includes(query),
-      )
-      .sort((a, b) => a.username.localeCompare(b.username))
-      .forEach((user) => {
-        const letter = user.username.charAt(0).toUpperCase();
-        (groups[letter] ??= []).push(user);
-      });
-
+    const groups: Record<string, Person[]> = {};
+    for (const person of matches.value) {
+      const letter = person.username.charAt(0).toUpperCase();
+      (groups[letter] ??= []).push(person);
+    }
     return groups;
   });
 
-  /** What to show in place of the list, or null when there is a list. */
+  /** What to show in place of the contacts, or null when there are some. */
   const emptyMessage = computed(() => {
     if (status.value === "loading") return "Loading contacts...";
     if (status.value === "failed") return "Contacts could not be loaded.";
     if (!contacts.value.length) return "No contacts yet.";
-    if (!Object.keys(groupedContacts.value).length) return "No contacts found.";
+    if (!matches.value.length) return "No contacts found.";
     return null;
+  });
+
+  /** Found on the server, and not in the list of contacts already. */
+  const otherPeople = computed(() => {
+    const shown = new Set(matches.value.map((person) => person.id));
+    return found.value.filter((person) => !shown.has(person.id));
   });
 
   const loadContacts = async (): Promise<void> => {
     status.value = "loading";
     try {
-      const response = await apiClient.get<ApiResponse<User[]>>("/users/");
-
-      users.value = response.data ?? [];
+      contacts.value = await getContacts();
       status.value = "ready";
     } catch (error) {
       console.error(error);
@@ -58,5 +59,39 @@ export function useContacts() {
     }
   };
 
-  return { search, contacts, groupedContacts, emptyMessage, loadContacts };
+  const findPeople = async (): Promise<void> => {
+    const searched = term.value;
+    if (!searched || searchStatus.value === "searching") return;
+
+    searchStatus.value = "searching";
+    try {
+      const people = await searchPeople(searched);
+      // The text was changed while this was loading.
+      if (searched !== term.value) return;
+      found.value = people;
+      searchStatus.value = "done";
+    } catch (error) {
+      console.error(error);
+      if (searched !== term.value) return;
+      searchError.value = getErrorReason(error);
+      searchStatus.value = "failed";
+    }
+  };
+
+  // A result only belongs to the text it was found with.
+  watch(term, () => {
+    found.value = [];
+    searchStatus.value = "idle";
+  });
+
+  return {
+    term,
+    groupedContacts,
+    emptyMessage,
+    loadContacts,
+    otherPeople,
+    searchStatus,
+    searchError,
+    findPeople,
+  };
 }

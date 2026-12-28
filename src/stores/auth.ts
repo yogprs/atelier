@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import router from "@/router";
+import { appConfig } from "../config";
 import apiClient, { setSessionExpiredCallback } from "../lib/apiClient";
 import {
   changeSession,
@@ -12,7 +13,6 @@ import {
   readSessionUser,
   saveSessionUser,
 } from "../services/auth/sessionUser";
-import { clearOldTokens } from "../services/auth/tokenService";
 import type { WebSession } from "../types/auth";
 import type { AuthSession } from "../types/general";
 import { useOutboxStore } from "./outbox";
@@ -77,7 +77,6 @@ export const useAuthStore = defineStore("auth", {
     async login(session: WebSession): Promise<void> {
       // OAuth can finish while another user is still signed in on this tab.
       resetUserState();
-      clearOldTokens();
       this.keep(session);
     },
 
@@ -102,10 +101,29 @@ export const useAuthStore = defineStore("auth", {
       return true;
     },
 
+    /**
+     * Sign out on every device. False when nothing was signed out, or when this
+     * session was over before.
+     */
+    async logoutEverywhere(): Promise<boolean> {
+      try {
+        // Not in changeSession: this can need a refresh, which would wait for it.
+        // A refresh that answers late brings back nothing, its session is over.
+        await apiClient.post("/users/logout-all?platform=web", undefined, {
+          signal: AbortSignal.timeout(appConfig.DEFAULT_TIMEOUT),
+        });
+      } catch (error) {
+        console.error(error);
+        return false;
+      }
+
+      await this.endSession();
+      return true;
+    },
+
     /** Forget the user and go to the login page, when the session is over. */
     async endSession(): Promise<void> {
       resetUserState();
-      clearOldTokens();
       clearSessionUser();
       this.session = null;
       await router.push("/auth/login");

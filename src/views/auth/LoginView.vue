@@ -13,7 +13,7 @@ import {
 } from "primevue";
 import { reactive, ref } from "vue";
 import { zodResolver } from "@primevue/forms/resolvers/zod";
-import z from "zod";
+import z from "@/lib/zod";
 import { Icon } from "@iconify/vue";
 import { useOAuthRedirect } from "@/composables/useOAuthRedirect";
 import apiClient, { ApiError } from "@/lib/apiClient";
@@ -106,13 +106,17 @@ const handleLogin = async (values: BodyLogin) => {
     console.error(e);
 
     let summary = "Login gagal. Coba lagi.";
+    let detail: string | undefined;
     if (e instanceof ApiError) {
       if (e.status === 401) {
         // One message for unknown email and wrong password, so this form does
         // not reveal which emails are registered.
-        summary = /proses login/i.test(e.message)
-          ? "Login sedang diproses. Tunggu sebentar lalu coba lagi."
-          : "Email atau password salah.";
+        if (/proses login/i.test(e.message)) {
+          summary = "Login sedang diproses. Tunggu sebentar lalu coba lagi.";
+        } else {
+          summary = "Email atau password salah.";
+          detail = "Pernah masuk lewat Google atau GitHub? Pakai tombol itu.";
+        }
       } else if (e.status === 429) {
         const retryAfter = (e.body as { retry_after?: number } | null)
           ?.retry_after;
@@ -129,7 +133,8 @@ const handleLogin = async (values: BodyLogin) => {
     toast.add({
       severity: "error",
       summary,
-      life: 3000,
+      detail,
+      life: detail ? 8000 : 3000,
     });
   } finally {
     submitting.value = false;
