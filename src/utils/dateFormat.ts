@@ -10,17 +10,11 @@ dayjs.extend(isYesterday);
 export const formatDate = (date: string, isTodayTime: boolean) => {
   const d = dayjs(date);
 
-  if (isTodayTime && d.isToday()) {
-    return formatTime(date);
-  } else if (!isTodayTime && d.isToday()) {
-    return "TODAY";
-  }
+  if (d.isToday()) return isTodayTime ? formatTime(date) : "Today";
+  if (d.isYesterday()) return "Yesterday";
 
-  if (d.isYesterday()) {
-    return "YESTERDAY";
-  }
-
-  return d.format("dddd, MMMM D").toUpperCase();
+  const isThisYear = d.isSame(dayjs(), "year");
+  return d.format(isThisYear ? "dddd, MMMM D" : "dddd, MMMM D, YYYY");
 };
 
 export const formatTime = (date: string) => {

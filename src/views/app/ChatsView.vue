@@ -21,7 +21,6 @@ import type {
 } from "@/types/room";
 import type { Person } from "@/types/user";
 import { formatDate } from "@/utils/dateFormat";
-import { toTitleCase } from "@/utils/stringFormat";
 import { Icon } from "@iconify/vue";
 import { Button, useToast } from "primevue";
 import AvatarImage from "@/components/app/AvatarImage.vue";
@@ -419,11 +418,14 @@ watch(
 
                 <div class="w-full flex justify-between overflow-hidden">
                   <div class="flex flex-col gap-1 flex-1 min-w-0">
-                    <span class="text-sm font-medium text-primary-base">{{
-                      room?.name?.length > 0
-                        ? room?.name
-                        : room?.target_username
-                    }}</span>
+                    <span
+                      class="text-sm font-medium text-primary-base truncate"
+                      >{{
+                        room?.name?.length > 0
+                          ? room?.name
+                          : room?.target_username
+                      }}</span
+                    >
                     <p class="text-xs font-normal text-slate-800 truncate">
                       <span v-if="room?.last_message" class="font-medium">
                         {{
@@ -438,12 +440,7 @@ watch(
                   </div>
                   <div v-if="room?.last_message" class="flex flex-col gap-1">
                     <span class="text-xs font-normal text-slate-800">{{
-                      toTitleCase(
-                        formatDate(
-                          room?.last_message?.timestamp as string,
-                          true,
-                        ),
-                      )
+                      formatDate(room?.last_message?.timestamp as string, true)
                     }}</span>
                   </div>
                 </div>
@@ -462,10 +459,10 @@ watch(
           <div
             v-if="roomStore.selectedRoom"
             class="w-full h-full flex flex-col min-h-0"
-              @back="roomStore.setSelectedRoom(null)"
           >
             <ChatHeader
               @open-detail="showDetail = !showDetail"
+              @back="roomStore.setSelectedRoom(null)"
               :data="{
                 id:
                   (roomStore.roomDetail?.id as string) ??

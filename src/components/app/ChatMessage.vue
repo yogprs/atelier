@@ -10,7 +10,6 @@ import type { RoomMessage } from "@/types/room";
 import { formatDate, formatTime } from "@/utils/dateFormat";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
-import { toTitleCase } from "@/utils/stringFormat";
 import {
   Button,
   InputGroup,
@@ -69,8 +68,23 @@ const messageModel = computed<string | null>({
 const lastProcessedTriggerRef = ref<number>(websocket.triggerUpdate);
 const loadingMore = ref<boolean>(false);
 const showScrollToBottom = ref<boolean>(false);
-const pendingImages = ref<File[]>([]);
-const pendingFiles = ref<File[]>([]);
+// Kept per chat, like the text.
+const pendingImages = computed<File[]>({
+  get: () => outbox.draftFiles[props.conversation]?.images ?? [],
+  set: (images) =>
+    outbox.setDraftFiles(props.conversation, {
+      images,
+      documents: pendingFiles.value,
+    }),
+});
+const pendingFiles = computed<File[]>({
+  get: () => outbox.draftFiles[props.conversation]?.documents ?? [],
+  set: (documents) =>
+    outbox.setDraftFiles(props.conversation, {
+      images: pendingImages.value,
+      documents,
+    }),
+});
 const visibleAttachment = ref<boolean>(false);
 const attachmentButtonRef = ref<any>(null);
 const imageInput = ref<HTMLInputElement | null>(null);
@@ -131,7 +145,9 @@ const openDocumentPicker = () => {
   documentInput.value?.click();
 };
 
-const pendingImagePreviews = ref<string[]>([]);
+const pendingImagePreviews = ref<string[]>(
+  pendingImages.value.map((f) => URL.createObjectURL(f)),
+);
 
 /** The chosen files that can still be added to the message. */
 const acceptFiles = (
@@ -215,11 +231,14 @@ const removePendingFile = (index: number) => {
   pendingFiles.value = pendingFiles.value.filter((_, i) => i !== index);
 };
 
-const clearAllPending = () => {
+const releasePreviews = () => {
   pendingImagePreviews.value.forEach((url) => URL.revokeObjectURL(url));
-  pendingImages.value = [];
   pendingImagePreviews.value = [];
-  pendingFiles.value = [];
+};
+
+const clearAllPending = () => {
+  releasePreviews();
+  outbox.setDraftFiles(props.conversation, { images: [], documents: [] });
 };
 
 const toggleAttachment = (event: MouseEvent) => {
@@ -271,14 +290,14 @@ const handleSendMessage = () => {
   scrollToDown();
 };
 
-const scrollToDown = async () => {
+const scrollToDown = async (behavior: ScrollBehavior = "smooth") => {
   await nextTick();
 
   if (!scrollMessage.value) return;
 
   scrollMessage.value.scrollTo({
     top: scrollMessage.value.scrollHeight,
-    behavior: "smooth",
+    behavior,
   });
 
   showScrollToBottom.value = false;
@@ -358,10 +377,13 @@ const syncMessages = async () => {
     const wasAtBottom =
       !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100;
 
+    // Scrolling down from the top would load the older page as well.
+    const behavior = isLoaded.value ? "smooth" : "instant";
+
     messages.value = [...history, ...latest, ...arrived];
     isLoaded.value = true;
 
-    if (wasAtBottom) scrollToDown();
+    if (wasAtBottom) scrollToDown(behavior);
   } catch (error) {
     console.error(error);
   }
@@ -548,7 +570,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   scrollMessage.value?.removeEventListener("scroll", handleScroll);
-  clearAllPending();
+  releasePreviews();
 });
 </script>
 
@@ -592,7 +614,7 @@ onUnmounted(() => {
           >
             <div class="flex items-center justify-center">
               <span class="text-[10px] font-semibold text-neutral-textMuted">
-                {{ toTitleCase(formatDate(message?.timestamp, false)) }}
+                {{ formatDate(message?.timestamp, false) }}
               </span>
             </div>
           </div>
@@ -623,7 +645,7 @@ onUnmounted(() => {
                 (message?.content || message?.attachments?.length)
               "
               @contextmenu.prevent="toggleMessageSelection(message?.id)"
-              :class="`max-w-[80%] min-w-30 px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
+              :class="`max-w-[80%] min-w-30 wrap-anywhere px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
             >
               <div v-if="message?.sender_id !== auth?.user?.user_id">
                 <span class="text-xs font-semibold text-neutral-textMain">
@@ -692,7 +714,7 @@ onUnmounted(() => {
       >
         <Button
           v-if="showScrollToBottom"
-          @click="scrollToDown"
+          @click="scrollToDown()"
           rounded
           class="absolute! bottom-20 right-4 shadow-xl z-50 bg-primary! text-primary-contrast! border! border-neutral-300!"
         >

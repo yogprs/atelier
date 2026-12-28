@@ -39,6 +39,13 @@ interface OutboxState {
   delivered: DeliveredMessage[];
   /** Text typed but not sent, by conversation. */
   drafts: Record<string, string>;
+  /** Files chosen but not sent, by conversation. */
+  draftFiles: Record<string, DraftFiles>;
+}
+
+interface DraftFiles {
+  images: File[];
+  documents: File[];
 }
 
 /** The last delivery of each conversation, so messages keep their order. */
@@ -56,7 +63,12 @@ const isTemporary = (error: unknown): boolean =>
  * failed until the server has stored it.
  */
 export const useOutboxStore = defineStore("outbox", {
-  state: (): OutboxState => ({ items: [], delivered: [], drafts: {} }),
+  state: (): OutboxState => ({
+    items: [],
+    delivered: [],
+    drafts: {},
+    draftFiles: {},
+  }),
 
   actions: {
     send(message: {
@@ -134,6 +146,10 @@ export const useOutboxStore = defineStore("outbox", {
 
     setDraft(conversation: string, text: string) {
       this.drafts[conversation] = text;
+    },
+
+    setDraftFiles(conversation: string, files: DraftFiles) {
+      this.draftFiles[conversation] = files;
     },
 
     enqueue(id: string, conversation: string) {
