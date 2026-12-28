@@ -193,7 +193,9 @@ onMounted(() => {
             root: 'rounded-xl! shadow-xl! border border-neutral-100! bg-white!',
           }"
         >
-          <div class="flex flex-col w-64 p-2 gap-1">
+          <div
+            class="flex max-h-[calc(100dvh-7rem)] w-64 flex-col gap-1 overflow-y-auto p-2"
+          >
             <div class="px-2 py-3 mb-1">
               <p class="text-sm font-semibold text-neutral-800">
                 {{ profile?.username || "User" }}

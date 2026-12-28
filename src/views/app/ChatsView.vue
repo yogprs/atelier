@@ -21,7 +21,7 @@ import type {
   RoomType,
 } from "@/types/room";
 import type { Person } from "@/types/user";
-import { formatDate } from "@/utils/dateFormat";
+import { formatListDate } from "@/utils/dateFormat";
 import { Icon } from "@iconify/vue";
 import { Button, useToast } from "primevue";
 import AvatarImage from "@/components/app/AvatarImage.vue";
@@ -419,7 +419,7 @@ watch(
                   ></span> -->
                 </div>
 
-                <div class="w-full flex justify-between overflow-hidden">
+                <div class="w-full flex justify-between gap-2 overflow-hidden">
                   <div class="flex flex-col gap-1 flex-1 min-w-0">
                     <span
                       class="text-sm font-medium text-primary-base truncate"
@@ -441,9 +441,12 @@ watch(
                       {{ getLastMessageText(room?.last_message) }}
                     </p>
                   </div>
-                  <div v-if="room?.last_message" class="flex flex-col gap-1">
+                  <div
+                    v-if="room?.last_message"
+                    class="flex shrink-0 flex-col gap-1"
+                  >
                     <span class="text-xs font-normal text-slate-800">{{
-                      formatDate(room?.last_message?.timestamp as string, true)
+                      formatListDate(room.last_message.timestamp)
                     }}</span>
                   </div>
                 </div>

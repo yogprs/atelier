@@ -21,7 +21,11 @@ onMounted(async () => {
 
 <template>
   <RouterView />
-  <Toast />
+  <Toast
+    :breakpoints="{
+      '480px': { width: 'calc(100vw - 2rem)', right: '1rem' },
+    }"
+  />
   <ConfirmDialog
     :style="{ width: '400px' }"
     :pt="{

@@ -7,7 +7,7 @@ import type {
 } from "@/types/chatMessage";
 import apiClient from "@/lib/apiClient";
 import type { RoomMessage } from "@/types/room";
-import { formatDate, formatTime } from "@/utils/dateFormat";
+import { formatDay, formatTime } from "@/utils/dateFormat";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
 import {
@@ -102,10 +102,14 @@ const items = ref<
   }[]
 >();
 
+let isAtBottom = true;
+
 const handleScroll = async (event: Event) => {
   const el = event.target as HTMLElement;
 
   const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+
+  isAtBottom = distanceFromBottom < 5;
 
   showScrollToBottom.value = distanceFromBottom > 150;
 
@@ -253,7 +257,7 @@ const toggleAttachment = (event: MouseEvent) => {
 
   menuPosition.value = {
     top: rect.top - 115,
-    left: rect.left - 50,
+    left: Math.max(8, rect.left - 50),
   };
 
   items.value = [
@@ -564,12 +568,23 @@ watch(
   () => load(),
 );
 
+/**
+ * The bar above the messages and the chosen files below them take room away. The
+ * newest message stays in view then.
+ */
+const resizeObserver = new ResizeObserver(() => {
+  const el = scrollMessage.value;
+  if (el && isAtBottom) el.scrollTop = el.scrollHeight;
+});
+
 onMounted(() => {
   scrollMessage.value?.addEventListener("scroll", handleScroll);
+  resizeObserver.observe(scrollMessage.value);
 });
 
 onUnmounted(() => {
   scrollMessage.value?.removeEventListener("scroll", handleScroll);
+  resizeObserver.disconnect();
   releasePreviews();
 });
 </script>
@@ -614,7 +629,7 @@ onUnmounted(() => {
           >
             <div class="flex items-center justify-center">
               <span class="text-[10px] font-semibold text-neutral-textMuted">
-                {{ formatDate(message?.timestamp, false) }}
+                {{ formatDay(message?.timestamp) }}
               </span>
             </div>
           </div>
