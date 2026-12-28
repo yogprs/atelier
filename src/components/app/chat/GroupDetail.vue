@@ -13,6 +13,7 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import ImageCropper from "@/components/app/ImageCropper.vue";
 import DialogSearchMember from "../DialogSearchMember.vue";
+import { getPictureProblem } from "@/utils/pictureCheck";
 
 interface MenuItem {
   label: string;
@@ -177,17 +178,22 @@ const setShowSearchMember = () => {
   showSearchMember.value = true;
 };
 
-const handleFileChange = (event: Event) => {
+const handleFileChange = async (event: Event) => {
   const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  // Or choosing the same file again would do nothing.
+  input.value = "";
+  if (!file) return;
 
-  if (!input.files?.length) return;
+  const problem = await getPictureProblem(file);
+  if (problem) {
+    toast.add({ severity: "warn", summary: problem, life: 5000 });
+    return;
+  }
 
-  selectedFile.value = input.files[0];
-
-  // console.log("selected", selectedFile.value.name);
-
-  cropImage.value = URL.createObjectURL(selectedFile.value);
-
+  URL.revokeObjectURL(cropImage.value);
+  selectedFile.value = file;
+  cropImage.value = URL.createObjectURL(file);
   showCropper.value = true;
 };
 
@@ -208,11 +214,18 @@ const openProfile = (id: string) => {
 
 const setSaveInput = async (type: "desc" | "name") => {
   if (type === "name") {
+    const name = nameModel.value?.trim() ?? "";
+    if (name !== roomStore.roomDetail?.name && name.length < 3) {
+      toast.add({
+        severity: "warn",
+        summary: "The group name needs at least 3 characters.",
+        life: 5000,
+      });
+      return;
+    }
     showEditName.value = false;
-    if (nameModel.value === roomStore.roomDetail?.name) return;
-    updateGroup({
-      name: nameModel.value,
-    });
+    if (name === roomStore.roomDetail?.name) return;
+    updateGroup({ name });
     return;
   }
   showEditDescription.value = false;
@@ -298,7 +311,7 @@ const transferOwnership = (memberId: string) =>
     }),
   );
 
-/** Neither of these can be undone from here, so Enter must not accept. */
+/** None of these can be undone from here, so Enter must not accept. */
 const askFirst = (
   header: string,
   message: string,
@@ -335,6 +348,15 @@ const confirmTransfer = (member: RoomMember) => {
     `Make ${member.username} the owner? You will become an ordinary member and cannot undo this.`,
     "Make owner",
     () => transferOwnership(member.user_id),
+  );
+};
+
+const confirmLeave = () => {
+  askFirst(
+    "Exit group",
+    `Leave ${roomStore.roomDetail?.name}? Only an admin can add you again.`,
+    "Exit",
+    leaveGroup,
   );
 };
 
@@ -405,7 +427,10 @@ watch(isSessionAdmin, (isAdmin) => {
 });
 
 // The question is shown outside of this component.
-onUnmounted(() => confirm.close());
+onUnmounted(() => {
+  confirm.close();
+  URL.revokeObjectURL(cropImage.value);
+});
 </script>
 
 <template>
@@ -461,6 +486,7 @@ onUnmounted(() => confirm.close());
             <InputText
               v-model="nameModel"
               name="nameGroup"
+              maxlength="100"
               class="flex-1 bg-transparent border-0 shadow-none text-black/70! placeholder:text-black/50!"
               size="large"
               fluid
@@ -485,7 +511,7 @@ onUnmounted(() => confirm.close());
             v-if="showEditName"
             @click="setSaveInput('name')"
             v-tooltip.bottom="{
-              value: 'Edit group name',
+              value: 'Click to save group name',
               pt: {
                 arrow: {
                   style: {
@@ -506,7 +532,7 @@ onUnmounted(() => confirm.close());
             v-else
             @click="setShowInput('name')"
             v-tooltip.bottom="{
-              value: 'Click to save group name',
+              value: 'Edit group name',
               pt: {
                 arrow: {
                   style: {
@@ -559,6 +585,7 @@ onUnmounted(() => confirm.close());
           <InputText
             v-model="descriptionModel"
             name="description"
+            maxlength="500"
             class="flex-1 bg-transparent border-0 shadow-none text-black/70! placeholder:text-black/50!"
             size="small"
             fluid
@@ -800,7 +827,7 @@ onUnmounted(() => confirm.close());
     <!-- Danger Zone -->
     <div class="flex flex-col mb-2 shadow-sm">
       <button
-        @click="leaveGroup"
+        @click="confirmLeave"
         class="px-6 py-4 flex items-center gap-4 cursor-pointer transition-colors text-red-500 hover:bg-red-500/10"
       >
         <Icon icon="carbon:exit" class="text-xl" />

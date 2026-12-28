@@ -4,9 +4,11 @@ import { Dialog, Button, InputText, Textarea, useToast } from "primevue";
 import { Icon } from "@iconify/vue";
 import AvatarImage from "./AvatarImage.vue";
 import apiClient, { getErrorReason } from "@/lib/apiClient";
+import { MAX_FILE_SIZE } from "@/services/upload/uploadService";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
 import type { OwnProfile } from "@/types/user";
+import { getPictureProblem } from "@/utils/pictureCheck";
 
 const visible = defineModel<boolean>("visible", {
   default: false,
@@ -52,17 +54,25 @@ const triggerFileInput = () => {
   fileInput.value?.click();
 };
 
-const handleFileChange = (event: Event) => {
+const handleFileChange = async (event: Event) => {
   const target = event.target as HTMLInputElement;
-  if (target.files && target.files.length > 0) {
-    const file = target.files[0];
-    avatarFile.value = file;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      avatarPreview.value = e.target?.result as string;
-    };
-    reader.readAsDataURL(file);
+  const file = target.files?.[0];
+  // Or choosing the same file again would do nothing.
+  target.value = "";
+  if (!file) return;
+
+  const problem = await getPictureProblem(file, MAX_FILE_SIZE);
+  if (problem) {
+    toast.add({ severity: "warn", summary: problem, life: 5000 });
+    return;
   }
+
+  avatarFile.value = file;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    avatarPreview.value = e.target?.result as string;
+  };
+  reader.readAsDataURL(file);
 };
 
 const showError = (detail: string) => {

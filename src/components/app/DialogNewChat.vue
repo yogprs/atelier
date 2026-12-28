@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import NewChat from "./NewChat.vue";
 import { Icon } from "@iconify/vue";
 import GroupMembers from "./GroupMembers.vue";
 import NewGroup from "./NewGroup.vue";
+import { useRoomStore } from "@/stores/room";
 
 interface Props {
   persistent?: boolean;
@@ -16,6 +17,8 @@ const props = withDefaults(defineProps<Props>(), {
 const visible = defineModel<boolean>("visible", {
   default: false,
 });
+
+const roomStore = useRoomStore();
 
 const viewType = ref<"direct" | "groupMember" | "group">("direct");
 // const title = ref<"New Chat" | "New Group">("New Chat");
@@ -31,7 +34,6 @@ const title = computed(() => {
 
 const close = () => {
   visible.value = false;
-  viewType.value = "direct";
 };
 
 const backAction = () => {
@@ -43,6 +45,29 @@ const onBackdropClick = () => {
     close();
   }
 };
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.key === "Escape") onBackdropClick();
+};
+
+const stopListening = () => window.removeEventListener("keydown", onKeydown);
+
+// Every new chat or group starts from the beginning.
+watch(
+  visible,
+  (isVisible) => {
+    if (isVisible) {
+      window.addEventListener("keydown", onKeydown);
+      return;
+    }
+    stopListening();
+    viewType.value = "direct";
+    roomStore.setSelectedMembers([]);
+  },
+  { immediate: true },
+);
+
+onUnmounted(stopListening);
 
 const setType = (type: "direct" | "groupMember" | "group") => {
   viewType.value = type;
