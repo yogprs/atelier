@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
 import { Button } from "primevue";
 import AvatarImage from "@/components/app/AvatarImage.vue";
+import { openChatRoute } from "@/composables/useChatPage";
 import { usePersonActions } from "@/composables/usePersonActions";
 import { ApiError } from "@/lib/apiClient";
 import { getPerson } from "@/services/contacts/contactService";
@@ -50,7 +51,7 @@ const goBack = () => {
 
 const openChat = () => {
   roomStore.openDirectChat(props.id);
-  router.push({ name: "chatsView" });
+  router.push(openChatRoute());
 };
 </script>
 

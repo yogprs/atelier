@@ -5,6 +5,7 @@ import ContactBar from "@/components/app/chat/ContactBar.vue";
 import ChatHeader from "@/components/app/ChatHeader.vue";
 import ChatMessage from "@/components/app/ChatMessage.vue";
 import DialogNewChat from "@/components/app/DialogNewChat.vue";
+import { useChatPage } from "@/composables/useChatPage";
 import { usePersonActions } from "@/composables/usePersonActions";
 import apiClient from "@/lib/apiClient";
 import { getPerson } from "@/services/contacts/contactService";
@@ -31,6 +32,8 @@ const auth = useAuthStore();
 const roomStore = useRoomStore();
 const outbox = useOutboxStore();
 const toast = useToast();
+
+useChatPage();
 
 const scrollChat = ref<any>(null);
 
