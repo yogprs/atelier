@@ -30,14 +30,30 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const avatarPreview = ref<string | null>(null);
 const avatarFile = ref<File | null>(null);
 
+/** Show the profile as it was loaded last. */
+const resetForm = () => {
+  avatarFile.value = null;
+  form.value.username = userProfile.value.username ?? "";
+  form.value.about = userProfile.value.about ?? "";
+  avatarPreview.value = userProfile.value.avatar ?? null;
+};
+
 const getProfile = async () => {
   if (!auth.session?.user?.user_id) return;
   try {
     const response = await apiClient.get<ApiResponse<OwnProfile>>("/users/me");
-    userProfile.value = response.data as OwnProfile;
-    form.value.username = response.data?.username || "";
-    form.value.about = response.data?.about || "";
-    avatarPreview.value = response.data?.avatar || null;
+    const old = userProfile.value;
+    const profile = response.data as OwnProfile;
+    userProfile.value = profile;
+
+    // On a slow connection someone can be typing already. Keep what they changed.
+    if (form.value.username === (old.username ?? "")) {
+      form.value.username = profile.username;
+    }
+    if (form.value.about === (old.about ?? "")) {
+      form.value.about = profile.about ?? "";
+    }
+    if (!avatarFile.value) avatarPreview.value = profile.avatar ?? null;
   } catch (error) {
     console.error(error);
   }
@@ -45,7 +61,7 @@ const getProfile = async () => {
 
 watch(visible, (newVal) => {
   if (newVal) {
-    avatarFile.value = null;
+    resetForm();
     getProfile();
   }
 });
