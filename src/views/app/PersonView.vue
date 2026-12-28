@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
 import { Button } from "primevue";
 import AvatarImage from "@/components/app/AvatarImage.vue";
 import { openChatRoute } from "@/composables/useChatPage";
 import { usePersonActions } from "@/composables/usePersonActions";
+import { useReport } from "@/composables/useReport";
 import { ApiError } from "@/lib/apiClient";
 import { getPerson } from "@/services/contacts/contactService";
 import { useAuthStore } from "@/stores/auth";
@@ -16,7 +17,9 @@ const props = defineProps<{ id: string }>();
 
 const auth = useAuthStore();
 const roomStore = useRoomStore();
+const route = useRoute();
 const router = useRouter();
+const { report } = useReport();
 
 const person = ref<Person | null>(null);
 const status = ref<"loading" | "ready" | "missing" | "failed">("loading");
@@ -47,6 +50,18 @@ const goBack = () => {
   // A profile opened from its address has no page before it.
   if (window.history.state?.back) router.back();
   else router.replace({ name: "chatsView" });
+};
+
+const reportPerson = ({ id, username, is_blocked }: Person) => {
+  const { room } = route.query;
+  report({
+    type: "user",
+    id,
+    name: username,
+    userId: id,
+    isBlocked: is_blocked,
+    roomId: typeof room === "string" ? room : undefined,
+  });
 };
 
 const openChat = () => {
@@ -141,6 +156,13 @@ const openChat = () => {
           label="Block"
           :disabled="busy"
           @click="block"
+        />
+        <Button
+          fluid
+          variant="text"
+          severity="danger"
+          label="Report"
+          @click="reportPerson(person)"
         />
       </div>
     </section>

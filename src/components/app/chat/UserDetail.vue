@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { Person } from "@/types/user";
 import { Icon } from "@iconify/vue";
+import { useReport } from "@/composables/useReport";
 import AvatarImage from "../AvatarImage.vue";
+
+const { report } = useReport();
 
 defineProps<{
   person: Person;
@@ -151,12 +154,22 @@ const emit = defineEmits<{
           {{ person.is_blocked ? "Unblock" : "Block" }} {{ person.username }}
         </span>
       </button>
-      <div
+      <button
+        type="button"
         class="px-6 py-4 flex items-center gap-4 cursor-pointer transition-colors text-red-500 hover:bg-red-500/10"
+        @click="
+          report({
+            type: 'user',
+            id: person.id,
+            name: person.username,
+            userId: person.id,
+            isBlocked: person.is_blocked,
+          })
+        "
       >
-        <Icon icon="carbon:warning-alt" class="text-xl" />
-        <span class="text-base">Report {{ person.username }}</span>
-      </div>
+        <Icon icon="carbon:warning-alt" class="text-xl shrink-0" />
+        <span class="text-base truncate">Report {{ person.username }}</span>
+      </button>
     </div>
   </div>
 </template>

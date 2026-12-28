@@ -10,6 +10,7 @@ defineProps<{
 const emit = defineEmits<{
   (e: "add"): void;
   (e: "block"): void;
+  (e: "report"): void;
 }>();
 </script>
 
@@ -21,6 +22,13 @@ const emit = defineEmits<{
       {{ username }} is not in your contacts.
     </p>
     <div class="flex shrink-0 gap-2">
+      <Button
+        size="small"
+        variant="text"
+        severity="danger"
+        label="Report"
+        @click="emit('report')"
+      />
       <Button
         size="small"
         variant="text"

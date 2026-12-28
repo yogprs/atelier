@@ -14,6 +14,7 @@ import { useRouter } from "vue-router";
 import ImageCropper from "@/components/app/ImageCropper.vue";
 import DialogSearchMember from "../DialogSearchMember.vue";
 import { useEscape } from "@/composables/useEscape";
+import { useReport } from "@/composables/useReport";
 import { getPictureProblem, PICTURE_TYPES } from "@/utils/pictureCheck";
 
 interface MenuItem {
@@ -214,7 +215,12 @@ const setShowInput = (type: "desc" | "name") => {
 
 const openProfile = (id: string) => {
   if (id === auth.user?.user_id) return;
-  router.push({ name: "personView", params: { id } });
+  // A report from there is about what was written in this group.
+  router.push({
+    name: "personView",
+    params: { id },
+    query: { room: props.group.id },
+  });
 };
 
 const setSaveInput = async (type: "desc" | "name") => {
@@ -386,12 +392,22 @@ const updateGroup = async (body: { name?: string; description?: string }) => {
   roomStore.setUpdated(true, "update");
 };
 
+const { report } = useReport();
+
+const reportGroup = () => {
+  const group = roomStore.roomDetail;
+  if (!group) return;
+  report({
+    type: "group",
+    id: group.id,
+    name: group.name,
+    isOwner: group.created_by === auth.user?.user_id,
+  });
+};
+
 const leaveGroup = async () => {
-  const id = props.group.id;
   try {
-    await apiClient.del(`/members/${id}/leave`);
-    // The server may have closed the chat already, and another one can be open.
-    if (roomStore.selectedRoom?.id === id) roomStore.setUpdated(true, "leave");
+    await roomStore.leaveGroup(props.group.id);
   } catch (error) {
     showError("Failed to leave group.", error);
   }
@@ -834,7 +850,9 @@ onUnmounted(() => {
         <span class="text-base">Exit group</span>
       </button>
       <button
+        type="button"
         class="px-6 py-4 flex items-center gap-4 cursor-pointer transition-colors text-red-500 hover:bg-red-500/10"
+        @click="reportGroup"
       >
         <Icon icon="carbon:warning-alt" class="text-xl" />
         <span class="text-base">Report group</span>

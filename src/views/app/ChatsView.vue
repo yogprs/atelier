@@ -7,6 +7,7 @@ import ChatMessage from "@/components/app/ChatMessage.vue";
 import DialogNewChat from "@/components/app/DialogNewChat.vue";
 import { useChatPage } from "@/composables/useChatPage";
 import { usePersonActions } from "@/composables/usePersonActions";
+import { useReport } from "@/composables/useReport";
 import apiClient from "@/lib/apiClient";
 import { getPerson } from "@/services/contacts/contactService";
 import { useAuthStore } from "@/stores/auth";
@@ -50,6 +51,20 @@ const loading = ref<boolean>();
 // const roomDetail = ref<RoomDetail | null>();
 const userDetail = ref<Person | null>(null);
 const { busy, add, remove, block, unblock } = usePersonActions(userDetail);
+const { report } = useReport();
+
+const reportUser = () => {
+  const person = userDetail.value;
+  if (!person) return;
+  report({
+    type: "user",
+    id: person.id,
+    name: person.username,
+    userId: person.id,
+    isBlocked: person.is_blocked,
+  });
+};
+
 useRelationUpdates((update) => {
   const member = roomStore.roomDetail?.members?.find(
     ({ user_id }) => user_id === update.user_id,
@@ -502,6 +517,7 @@ watch(
               :busy="busy"
               @add="add"
               @block="block"
+              @report="reportUser"
             />
 
             <ChatMessage
