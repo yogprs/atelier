@@ -19,6 +19,10 @@ export const MAX_REPORT_NOTE = 1000;
 export const reasonLabel = (reason: string): string =>
   REPORT_REASONS.find(({ value }) => value === reason)?.label ?? reason;
 
+/** The same in the middle of a sentence. Null when it does not say anything there. */
+export const reasonInText = (reason?: string | null): string | null =>
+  reason && reason !== "other" ? reasonLabel(reason).toLowerCase() : null;
+
 /** The server adds a copy of the messages, so they are not sent from here. */
 export const sendReport = (report: {
   target_type: ReportType;

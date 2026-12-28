@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountNotices from "@/components/app/AccountNotices.vue";
 import AppSidebar from "@/components/app/AppSidebar.vue";
 import DialogReport from "@/components/app/DialogReport.vue";
 import { useRoomStore } from "@/stores/room";
@@ -21,5 +22,6 @@ const roomStore = useRoomStore();
     </div>
 
     <DialogReport />
+    <AccountNotices />
   </div>
 </template>
