@@ -6,7 +6,7 @@ import { Icon } from "@iconify/vue";
 import { Button, InputText, Message, ToggleSwitch, useToast } from "primevue";
 import { Form, type FormSubmitEvent } from "@primevue/forms";
 import { zodResolver } from "@primevue/forms/resolvers/zod";
-import z from "zod";
+import z from "@/lib/zod";
 import type { BodyCreateGroup } from "@/types/room.ts";
 import apiClient, { ApiError, getErrorReason } from "@/lib/apiClient.ts";
 import type { ApiResponse } from "@/types/general.ts";
