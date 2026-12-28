@@ -12,7 +12,6 @@ import {
   readSessionUser,
   saveSessionUser,
 } from "../services/auth/sessionUser";
-import { clearOldTokens } from "../services/auth/tokenService";
 import type { WebSession } from "../types/auth";
 import type { AuthSession } from "../types/general";
 import { useOutboxStore } from "./outbox";
@@ -77,7 +76,6 @@ export const useAuthStore = defineStore("auth", {
     async login(session: WebSession): Promise<void> {
       // OAuth can finish while another user is still signed in on this tab.
       resetUserState();
-      clearOldTokens();
       this.keep(session);
     },
 
@@ -105,7 +103,6 @@ export const useAuthStore = defineStore("auth", {
     /** Forget the user and go to the login page, when the session is over. */
     async endSession(): Promise<void> {
       resetUserState();
-      clearOldTokens();
       clearSessionUser();
       this.session = null;
       await router.push("/auth/login");
