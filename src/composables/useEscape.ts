@@ -5,8 +5,8 @@ const layers: (() => void)[] = [];
 
 window.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  // A question is above everything else, and closes by itself.
-  if (document.querySelector(".p-confirmdialog")) return;
+  // These are above everything else, and close by themselves.
+  if (document.querySelector(".p-dialog")) return;
   layers.at(-1)?.();
 });
 

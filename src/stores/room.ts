@@ -61,6 +61,12 @@ export const useRoomStore = defineStore("room", {
       }
     },
 
+    async leaveGroup(id: string): Promise<void> {
+      await apiClient.del(`/members/${id}/leave`);
+      // The server may have closed the chat already, and another one can be open.
+      if (this.selectedRoom?.id === id) this.setUpdated(true, "leave");
+    },
+
     setSelectedRoom(
       selectedRoom: {
         id: string | null;

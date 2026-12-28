@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { getErrorReason } from "@/lib/apiClient";
 import { getContacts, searchPeople } from "@/services/contacts/contactService";
+import { applyRelation, useRelationUpdates } from "@/stores/relation";
 import type { Person } from "@/types/user";
 
 /**
@@ -49,7 +50,7 @@ export function useContacts(search: Ref<string>) {
   });
 
   const loadContacts = async (): Promise<void> => {
-    status.value = "loading";
+    if (status.value === "failed") status.value = "loading";
     try {
       contacts.value = await getContacts();
       status.value = "ready";
@@ -77,6 +78,19 @@ export function useContacts(search: Ref<string>) {
       searchStatus.value = "failed";
     }
   };
+
+  useRelationUpdates((update) => {
+    const isListed = contacts.value.some((p) => p.id === update.user_id);
+    for (const person of [...contacts.value, ...found.value]) {
+      if (person.id === update.user_id) applyRelation(person, update);
+    }
+
+    if (update.is_contact === false) {
+      contacts.value = contacts.value.filter((p) => p.id !== update.user_id);
+    } else if (update.is_contact && !isListed) {
+      void loadContacts();
+    }
+  });
 
   // A result only belongs to the text it was found with.
   watch(term, () => {

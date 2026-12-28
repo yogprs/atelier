@@ -47,6 +47,7 @@ const continueAction = () => {
       <ContactList
         ref="contactList"
         class="max-h-72"
+        for-group
         :search="search"
         @select="selectUser"
       />

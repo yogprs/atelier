@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppSidebar from "@/components/app/AppSidebar.vue";
+import DialogReport from "@/components/app/DialogReport.vue";
 import { useRoomStore } from "@/stores/room";
 
 const roomStore = useRoomStore();
@@ -18,5 +19,7 @@ const roomStore = useRoomStore();
         <router-view />
       </div>
     </div>
+
+    <DialogReport />
   </div>
 </template>

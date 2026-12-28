@@ -99,6 +99,11 @@ const routes: Readonly<RouteRecordRaw[]> = [
         props: true,
         component: page(() => import("@/views/app/PersonView.vue")),
       },
+      {
+        path: "blocked",
+        name: "blockedView",
+        component: page(() => import("@/views/app/BlockedView.vue")),
+      },
     ],
   },
   {

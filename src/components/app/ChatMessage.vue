@@ -22,6 +22,8 @@ import { Icon } from "@iconify/vue";
 import { useWebSocketStore } from "@/stores/websocket";
 import { Form } from "@primevue/forms";
 import type { CheckDirect } from "@/types/direct";
+import { useEscape } from "@/composables/useEscape";
+import { useReport } from "@/composables/useReport";
 import { useOutboxStore } from "@/stores/outbox";
 import {
   DOCUMENT_TYPES,
@@ -273,6 +275,55 @@ const toggleAttachment = (event: MouseEvent) => {
     },
   ];
   visibleAttachment.value = !visibleAttachment.value;
+};
+
+const { report } = useReport();
+
+/** The message with an open menu, and where the menu is. */
+const messageMenu = ref<{ message: Message; x: number; y: number } | null>(
+  null,
+);
+
+const closeMessageMenu = () => {
+  messageMenu.value = null;
+};
+
+useEscape(() => messageMenu.value !== null, closeMessageMenu);
+
+/** What someone else wrote. The sender is unknown once their account is gone. */
+const canReport = (message: Message) =>
+  message.message_type !== "system" &&
+  !!message.sender_id &&
+  message.sender_id !== auth.user?.user_id;
+
+const openMessageMenu = (event: MouseEvent, message: Message) => {
+  if (!canReport(message)) {
+    toggleMessageSelection(message.id);
+    return;
+  }
+  // At the button, which can be pressed with the keyboard, or at the right click.
+  const button = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const isClick = event.type === "click";
+  const x = isClick ? button.left : event.clientX;
+  const y = isClick ? button.bottom : event.clientY;
+  // Inside of the screen, with the size of the menu below.
+  messageMenu.value = {
+    message,
+    x: Math.max(8, Math.min(x, window.innerWidth - 176)),
+    y: Math.min(y, window.innerHeight - 64),
+  };
+};
+
+const reportMessage = () => {
+  const message = messageMenu.value?.message;
+  closeMessageMenu();
+  if (!message) return;
+  report({
+    type: "message",
+    id: message.id,
+    name: message.sender_name,
+    userId: message.sender_id,
+  });
 };
 
 const handleSendMessage = () => {
@@ -659,13 +710,28 @@ onUnmounted(() => {
                 message?.message_type !== 'system' &&
                 (message?.content || message?.attachments?.length)
               "
-              @contextmenu.prevent="toggleMessageSelection(message?.id)"
-              :class="`max-w-[80%] min-w-30 wrap-anywhere px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
+              @contextmenu.prevent="openMessageMenu($event, message)"
+              :class="`group max-w-[80%] min-w-30 wrap-anywhere px-3 pt-1 pb-2 rounded-2xl cursor-pointer border border-neutral-300 shadow-sm ${message?.sender_id === auth?.user?.user_id ? 'bg-primary-lighter rounded-br-sm text-white' : 'bg-neutral-white rounded-bl-sm text-black'}`"
             >
-              <div v-if="message?.sender_id !== auth?.user?.user_id">
+              <div
+                v-if="message?.sender_id !== auth?.user?.user_id"
+                class="flex items-start justify-between gap-2"
+              >
                 <span class="text-xs font-semibold text-neutral-textMain">
                   {{ message?.sender_name }}
                 </span>
+                <button
+                  v-if="canReport(message)"
+                  type="button"
+                  aria-label="Message options"
+                  class="-mr-1 shrink-0 cursor-pointer rounded-full text-neutral-textMuted opacity-0 transition-opacity group-hover:opacity-100 hover:text-black focus-visible:opacity-100 pointer-coarse:opacity-100"
+                  @click.stop="openMessageMenu($event, message)"
+                >
+                  <Icon
+                    icon="material-symbols:keyboard-arrow-down-rounded"
+                    class="size-5"
+                  />
+                </button>
               </div>
               <MessageAttachments
                 v-if="message?.attachments?.length"
@@ -700,6 +766,7 @@ onUnmounted(() => {
             >
               <span v-if="message.error">{{ message.error }}</span>
               <button
+                v-if="!message.refused"
                 type="button"
                 class="cursor-pointer hover:underline"
                 @click="outbox.retry(message.id)"
@@ -974,6 +1041,29 @@ onUnmounted(() => {
     class="hidden"
     @change="onSelectDocuments"
   />
+
+  <!-- Menu of a message -->
+  <div
+    v-if="messageMenu"
+    class="fixed inset-0 z-999"
+    @click="closeMessageMenu"
+    @contextmenu.prevent="closeMessageMenu"
+  >
+    <div
+      class="absolute w-42 rounded-xl border bg-white py-2 text-black shadow-xl"
+      :style="{ top: `${messageMenu.y}px`, left: `${messageMenu.x}px` }"
+      @click.stop
+    >
+      <button
+        type="button"
+        class="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-sm text-red-500 hover:bg-neutral-100"
+        @click="reportMessage"
+      >
+        <Icon icon="carbon:warning-alt" class="size-4" />
+        <span>Report</span>
+      </button>
+    </div>
+  </div>
 
   <!-- Dialog Attachments -->
   <div

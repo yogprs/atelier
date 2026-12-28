@@ -7,13 +7,23 @@ import {
   removeContact,
   unblockPerson,
 } from "@/services/contacts/contactService";
+import {
+  applyRelation,
+  useRelationStore,
+  useRelationUpdates,
+} from "@/stores/relation";
 import type { Person } from "@/types/user";
 
 /** Save or block `person`, and show the change once the server has made it. */
 export function usePersonActions(person: Ref<Person | null | undefined>) {
   const toast = useToast();
   const confirm = useConfirm();
+  const relations = useRelationStore();
   const busy = ref(false);
+
+  useRelationUpdates((update) => {
+    if (person.value?.id === update.user_id) applyRelation(person.value, update);
+  });
 
   const change = async (
     target: Person | null | undefined,
@@ -25,7 +35,7 @@ export function usePersonActions(person: Ref<Person | null | undefined>) {
     busy.value = true;
     try {
       await request(target.id);
-      Object.assign(target, relation);
+      relations.publish({ user_id: target.id, ...relation });
     } catch (error) {
       console.error(error);
       toast.add({
