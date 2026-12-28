@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import NewChat from "./NewChat.vue";
 import { Icon } from "@iconify/vue";
 import GroupMembers from "./GroupMembers.vue";
 import NewGroup from "./NewGroup.vue";
+import { useEscape } from "@/composables/useEscape";
 import { useRoomStore } from "@/stores/room";
 
 interface Props {
@@ -46,28 +47,14 @@ const onBackdropClick = () => {
   }
 };
 
-const onKeydown = (event: KeyboardEvent) => {
-  if (event.key === "Escape") onBackdropClick();
-};
-
-const stopListening = () => window.removeEventListener("keydown", onKeydown);
+useEscape(visible, onBackdropClick);
 
 // Every new chat or group starts from the beginning.
-watch(
-  visible,
-  (isVisible) => {
-    if (isVisible) {
-      window.addEventListener("keydown", onKeydown);
-      return;
-    }
-    stopListening();
-    viewType.value = "direct";
-    roomStore.setSelectedMembers([]);
-  },
-  { immediate: true },
-);
-
-onUnmounted(stopListening);
+watch(visible, (isVisible) => {
+  if (isVisible) return;
+  viewType.value = "direct";
+  roomStore.setSelectedMembers([]);
+});
 
 const setType = (type: "direct" | "groupMember" | "group") => {
   viewType.value = type;
@@ -90,7 +77,7 @@ const setType = (type: "direct" | "groupMember" | "group") => {
         @click.self="onBackdropClick"
       >
         <div
-          class="w-full max-w-lg rounded-xl bg-neutral-bg shadow-xl"
+          class="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-neutral-bg shadow-xl"
           role="dialog"
           aria-modal="true"
         >

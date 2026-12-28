@@ -5,6 +5,7 @@ import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
 import { Button, InputGroup, InputText } from "primevue";
 import AvatarImage from "./AvatarImage.vue";
+import { useEscape } from "@/composables/useEscape";
 import { computed, ref, Teleport, Transition, watch } from "vue";
 
 interface Props {
@@ -64,6 +65,8 @@ const onBackdropClick = () => {
   }
 };
 
+useEscape(visible, onBackdropClick);
+
 // const getRoomDetail = async () => {
 //   if (!props.roomId) return;
 //   try {
@@ -108,7 +111,7 @@ watch(
         @click.self="onBackdropClick"
       >
         <div
-          class="w-full max-w-lg rounded-xl bg-neutral-bg shadow-xl"
+          class="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-neutral-bg shadow-xl"
           role="dialog"
           aria-modal="true"
         >

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from "vue";
+import { ref } from "vue";
+import { useEscape } from "@/composables/useEscape";
 import { Cropper, CircleStencil } from "vue-advanced-cropper";
 import "vue-advanced-cropper/dist/style.css";
 
@@ -27,26 +28,10 @@ const zoomImage = (value: number) => {
   cropper.value?.zoom(zoom.value);
 };
 
-const onKeydown = (event: KeyboardEvent) => {
-  if (event.key !== "Escape") return;
-  event.stopPropagation();
-  emit("close");
-};
-
-const stopListening = () =>
-  window.removeEventListener("keydown", onKeydown, true);
-
-// Before the dialog below hears the key.
-watch(
+useEscape(
   () => props.visible,
-  (visible) => {
-    if (visible) window.addEventListener("keydown", onKeydown, true);
-    else stopListening();
-  },
-  { immediate: true },
+  () => emit("close"),
 );
-
-onUnmounted(stopListening);
 
 const save = () => {
   const result = cropper.value?.getResult();
