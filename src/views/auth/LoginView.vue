@@ -18,6 +18,7 @@ import { Icon } from "@iconify/vue";
 import { useOAuthRedirect } from "@/composables/useOAuthRedirect";
 import apiClient, { ApiError } from "@/lib/apiClient";
 import { changeSession } from "@/services/auth/refreshService";
+import { stoppedAccountText } from "@/services/auth/stoppedAccount";
 import type { BodyLogin, WebSession } from "@/types/auth";
 import { useAuthStore } from "@/stores/auth";
 import { useRouter } from "vue-router";
@@ -30,6 +31,8 @@ const websocket = useWebSocketStore();
 const { redirectingTo, redirectTo } = useOAuthRedirect();
 
 const submitting = ref(false);
+/** Stays on the page, because it says until when. */
+const stopped = ref<string | null>(null);
 
 const initialValues = reactive({
   email: "",
@@ -73,6 +76,7 @@ const onFormSubmit = async ({ valid, values }: FormSubmitEvent) => {
 
 const handleLogin = async (values: BodyLogin) => {
   submitting.value = true;
+  stopped.value = null;
   try {
     const session = await changeSession((signal) =>
       apiClient.post<WebSession>("/users/login?platform=web", values, {
@@ -104,6 +108,9 @@ const handleLogin = async (values: BodyLogin) => {
     await router.replace("/app/chats");
   } catch (e: unknown) {
     console.error(e);
+
+    stopped.value = stoppedAccountText(e);
+    if (stopped.value) return;
 
     let summary = "Login gagal. Coba lagi.";
     let detail: string | undefined;
@@ -163,6 +170,9 @@ const handleLogin = async (values: BodyLogin) => {
                 >Log in to Atelier App.</span
               >
             </div>
+            <Message v-if="stopped" severity="error" class="mt-4">
+              {{ stopped }}
+            </Message>
             <div class="py-2">
               <Form
                 v-slot="$form"
