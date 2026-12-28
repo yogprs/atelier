@@ -1,7 +1,11 @@
 import apiClient, { ApiError } from "@/lib/apiClient";
 import type { ApiResponse } from "@/types/general";
 import type { RoomDetail, RoomType } from "@/types/room";
+import type { Person } from "@/types/user";
 import { defineStore } from "pinia";
+
+/** Kept whole, because someone found by a search is in no list to look up again. */
+export type SelectedMember = Pick<Person, "id" | "avatar" | "username">;
 
 interface RoomState {
   isUpdated: boolean;
@@ -12,7 +16,8 @@ interface RoomState {
     targetUserId: string | null;
     roomType: RoomType;
   } | null;
-  selectedMembers: string[] | null;
+  /** Chosen for a new group. */
+  selectedMembers: SelectedMember[];
 }
 
 export const useRoomStore = defineStore("room", {
@@ -21,7 +26,7 @@ export const useRoomStore = defineStore("room", {
     updatedType: null,
     roomDetail: null,
     selectedRoom: null,
-    selectedMembers: null,
+    selectedMembers: [],
   }),
 
   getters: {
@@ -66,7 +71,12 @@ export const useRoomStore = defineStore("room", {
       this.selectedRoom = selectedRoom;
     },
 
-    setSelectedMembers(members: string[] | null) {
+    /** Open the chat with someone. There may be no room yet, so it is looked up. */
+    openDirectChat(userId: string) {
+      this.selectedRoom = { id: null, targetUserId: userId, roomType: "direct" };
+    },
+
+    setSelectedMembers(members: SelectedMember[]) {
       this.selectedMembers = members;
     },
 

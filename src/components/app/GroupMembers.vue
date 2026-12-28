@@ -1,104 +1,35 @@
 <script setup lang="ts">
-import { useContacts } from "@/composables/useContacts";
-import type { User } from "@/types/user";
 import { Button } from "primevue";
-import AvatarImage from "./AvatarImage.vue";
-import { nextTick, onMounted, ref } from "vue";
+import { ref } from "vue";
+import ContactList from "./ContactList.vue";
 import UsersBadge from "./UsersBadge.vue";
 import { Icon } from "@iconify/vue";
-import { useRoomStore } from "@/stores/room.ts";
+import { useRoomStore, type SelectedMember } from "@/stores/room.ts";
 
 const emit = defineEmits<{
-  (
-    e: "continue",
-    title: "direct" | "groupMember" | "group",
-    users: string[],
-  ): void;
+  (e: "continue", title: "direct" | "groupMember" | "group"): void;
 }>();
 
 const roomStore = useRoomStore();
-// const selectedUsers = defineModel<Pick<User, "id" | "avatar" | "username">[]>();
 
-const { search, contacts, groupedContacts, emptyMessage, loadContacts } =
-  useContacts();
-const selectedUsers = ref<Pick<User, "id" | "avatar" | "username">[]>([]);
-const scrollMembers = ref<any>(null);
+const search = ref("");
+const contactList = ref<InstanceType<typeof ContactList>>();
+// Coming back from the next step, these are the ones chosen before.
+const selectedUsers = ref<SelectedMember[]>([...roomStore.selectedMembers]);
 
-const toggleUser = (user: User) => {
-  if (selectedUsers.value?.find((data) => data.id === user.id)) return;
-  selectedUsers.value?.push({
-    id: user.id,
-    avatar: user.avatar,
-    username: user.username,
-  });
-  scrollToDown();
+const selectUser = ({ id, avatar, username }: SelectedMember) => {
+  if (selectedUsers.value.some((user) => user.id === id)) return;
+  selectedUsers.value.push({ id, avatar, username });
 };
 
 const removeSelectedUser = (id: string) => {
-  selectedUsers.value = selectedUsers.value?.filter((user) => user.id !== id);
-};
-
-const scrollToDown = async () => {
-  await nextTick();
-
-  if (!scrollMembers.value) return;
-
-  scrollMembers.value.scrollTo({
-    top: scrollMembers.value.scrollHeight,
-    behavior: "smooth",
-  });
+  selectedUsers.value = selectedUsers.value.filter((user) => user.id !== id);
 };
 
 const continueAction = () => {
-  const ids = selectedUsers.value
-    ? selectedUsers.value?.map((data) => data.id)
-    : [];
-  roomStore.setSelectedMembers(ids);
-
-  emit("continue", "group", ids);
+  roomStore.setSelectedMembers(selectedUsers.value);
+  emit("continue", "group");
 };
-
-onMounted(async () => {
-  await loadContacts();
-
-  if (roomStore.selectedMembers && roomStore.selectedMembers.length) {
-    selectedUsers.value = contacts.value
-      .filter((user) => roomStore.selectedMembers?.includes(user.id))
-      .map((user) => ({
-        id: user.id,
-        avatar: user.avatar,
-        username: user.username,
-      }));
-  }
-});
-
-// watch(
-//   () => roomStore.selectedMembers,
-//   () => {
-//     if (roomStore.selectedMembers && roomStore.selectedMembers?.length > 0) {
-//       const oldSelected = (users.value ?? []).filter((user) =>
-//         roomStore.selectedMembers?.includes(user.id),
-//       );
-
-//       selectedUsers.value = oldSelected.map((data) => ({
-//         id: data.id,
-//         avatar: data.avatar,
-//         username: data.username,
-//       }));
-//     }
-//   },
-//   {
-//     immediate: true,
-//   },
-// );
-
-// onMounted(() => {
-//   scrollMembers.value?.addEventListener("scroll", handleScroll);
-// });
-
-// onUnmounted(() => {
-//   scrollMembers.value?.removeEventListener("scroll", handleScroll);
-// });
 </script>
 
 <template>
@@ -107,65 +38,22 @@ onMounted(async () => {
       <UsersBadge
         v-model:search="search"
         @remove="removeSelectedUser"
+        @submit="contactList?.findPeople()"
         :data="selectedUsers"
       />
     </div>
 
     <div class="px-2 overflow-hidden">
-      <div
-        class="scroll-user bg-neutral-inputBg shadow border border-neutral-300 rounded-xl mb-4 h-fit max-h-72 overflow-y-auto"
-      >
-        <p
-          v-if="emptyMessage"
-          role="status"
-          class="px-4 py-6 text-center text-sm text-neutral-500"
-        >
-          {{ emptyMessage }}
-        </p>
-
-        <div v-for="(group, letter) in groupedContacts" :key="letter">
-          <!-- Header Huruf -->
-          <div
-            class="sticky top-0 z-10 bg-neutral-inputBg px-4 py-2 text-xs font-semibold text-neutral-500"
-          >
-            {{ letter }}
-          </div>
-
-          <!-- User -->
-          <div v-for="user in group" :key="user.id">
-            <Button
-              @click="toggleUser(user)"
-              unstyled
-              class="w-full hover:bg-neutral-border/50 transition-colors cursor-pointer"
-            >
-              <div
-                class="relative flex items-center gap-3 px-4 py-3 border-b border-neutral-300"
-              >
-                <div
-                  class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
-                >
-                  <!-- <Icon icon="ion:people" class="size-6" /> -->
-                  <AvatarImage
-                    :src="user.avatar"
-                    :alt="`avatar-${user.username}`"
-                  />
-                </div>
-
-                <div class="flex flex-col items-start min-w-0">
-                  <p class="text-sm font-medium truncate">
-                    {{ user.username }}
-                  </p>
-                  <p class="text-xs truncate">{{ user.email }}</p>
-                </div>
-              </div>
-            </Button>
-          </div>
-        </div>
-      </div>
+      <ContactList
+        ref="contactList"
+        class="max-h-72"
+        :search="search"
+        @select="selectUser"
+      />
     </div>
 
     <div
-      v-if="selectedUsers && selectedUsers.length > 0"
+      v-if="selectedUsers.length > 0"
       class="px-2 w-full flex justify-end"
     >
       <Button
@@ -185,24 +73,3 @@ onMounted(async () => {
     </div>
   </div>
 </template>
-
-<style scoped>
-.scroll-user::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.scroll-user::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 4px;
-}
-
-.scroll-user::-webkit-scrollbar-thumb {
-  background: #888;
-  border-radius: 4px;
-}
-
-.scroll-user::-webkit-scrollbar-thumb:hover {
-  background: #555;
-}
-</style>

@@ -188,7 +188,12 @@ export const useOutboxStore = defineStore("outbox", {
         console.error(error);
         item.status = "failed";
         item.retryable = isTemporary(error);
-        if (item.files.length > 0 && !item.retryable) {
+        // A refused direct chat means a block, and nobody is told that they are blocked.
+        const isBlocked =
+          item.target_user_id !== null &&
+          error instanceof ApiError &&
+          error.status === 403;
+        if (item.files.length > 0 && !item.retryable && !isBlocked) {
           item.error = (error as ApiError).message;
         }
       }

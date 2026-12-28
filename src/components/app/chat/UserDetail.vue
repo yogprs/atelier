@@ -1,19 +1,16 @@
 <script setup lang="ts">
+import type { Person } from "@/types/user";
 import { Icon } from "@iconify/vue";
 import AvatarImage from "../AvatarImage.vue";
 
 defineProps<{
-  user: {
-    name: string;
-    phone: string;
-    about: string;
-    avatarUrl: string;
-    isOnline?: boolean;
-    lastSeen?: string;
-  };
+  person: Person;
+  busy: boolean;
 }>();
 
-const emit = defineEmits(["close"]);
+const emit = defineEmits<{
+  (e: "close" | "add" | "remove" | "block" | "unblock"): void;
+}>();
 </script>
 
 <template>
@@ -38,12 +35,11 @@ const emit = defineEmits(["close"]);
       <div
         class="w-48 h-48 rounded-full overflow-hidden mb-5 bg-neutral-bg shrink-0 group"
       >
-        <AvatarImage :src="user.avatarUrl" alt="Avatar" />
+        <AvatarImage :src="person.avatar" alt="Avatar" />
       </div>
       <h1 class="text-2xl font-normal mb-1 text-center">
-        {{ user.name }}
+        {{ person.username }}
       </h1>
-      <p class="text-sm">{{ user.phone }}</p>
 
       <!-- Action Buttons -->
       <div class="flex items-center justify-center gap-4 mt-6 w-full">
@@ -78,7 +74,7 @@ const emit = defineEmits(["close"]);
     <div class="px-6 py-4 mb-2 shadow-sm">
       <h3 class="text-sm mb-1">About</h3>
       <p class="text-base">
-        {{ user.about || "Hey there! I am using WhatsApp." }}
+        {{ person.about || "Hey there! I am using WhatsApp." }}
       </p>
     </div>
 
@@ -141,17 +137,36 @@ const emit = defineEmits(["close"]);
 
     <!-- Danger Zone -->
     <div class="flex flex-col mb-6 shadow-sm mt-2">
-      <div
-        class="px-6 py-4 flex items-center gap-4 cursor-pointer transition-colors text-red-500 hover:bg-red-500/10"
+      <button
+        type="button"
+        :disabled="busy"
+        class="px-6 py-4 flex items-center gap-4 cursor-pointer transition-colors hover:bg-neutral-border/50"
+        @click="person.is_contact ? emit('remove') : emit('add')"
       >
-        <Icon icon="carbon:block-out" class="text-xl" />
-        <span class="text-base">Block {{ user.name }}</span>
-      </div>
+        <Icon
+          :icon="person.is_contact ? 'lucide:user-minus' : 'lucide:user-plus'"
+          class="text-xl"
+        />
+        <span class="text-base">{{
+          person.is_contact ? "Remove from contacts" : "Add to contacts"
+        }}</span>
+      </button>
+      <button
+        type="button"
+        :disabled="busy"
+        class="px-6 py-4 flex items-center gap-4 cursor-pointer transition-colors text-red-500 hover:bg-red-500/10"
+        @click="person.is_blocked ? emit('unblock') : emit('block')"
+      >
+        <Icon icon="lucide:ban" class="text-xl shrink-0" />
+        <span class="text-base truncate">
+          {{ person.is_blocked ? "Unblock" : "Block" }} {{ person.username }}
+        </span>
+      </button>
       <div
         class="px-6 py-4 flex items-center gap-4 cursor-pointer transition-colors text-red-500 hover:bg-red-500/10"
       >
         <Icon icon="carbon:warning-alt" class="text-xl" />
-        <span class="text-base">Report {{ user.name }}</span>
+        <span class="text-base">Report {{ person.username }}</span>
       </div>
     </div>
   </div>

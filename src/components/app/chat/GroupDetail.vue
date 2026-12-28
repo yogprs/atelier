@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import apiClient, { getErrorReason } from "@/lib/apiClient";
+import { getPerson } from "@/services/contacts/contactService";
 import { useAuthStore } from "@/stores/auth";
 import { useRoomStore } from "@/stores/room";
-import type { ApiResponse } from "@/types/general";
 import type { RoomMember } from "@/types/room";
-import type { User } from "@/types/user";
+import type { Person } from "@/types/user";
 import { Icon } from "@iconify/vue";
 import AvatarImage from "../AvatarImage.vue";
 import dayjs from "dayjs";
@@ -40,7 +40,7 @@ const roomStore = useRoomStore();
 const router = useRouter();
 
 // const groupDetail = ref<RoomDetail>();
-const creatorGroup = ref<User>();
+const creatorGroup = ref<Person | null>(null);
 const showEditName = ref<boolean>(false);
 const nameModel = ref<string>();
 const descriptionModel = ref<string>();
@@ -201,8 +201,9 @@ const setShowInput = (type: "desc" | "name") => {
   showEditDescription.value = true;
 };
 
-const toggleContactInfo = (id: string) => {
-  router.push(`/user/${id}`);
+const openProfile = (id: string) => {
+  if (id === auth.user?.user_id) return;
+  router.push({ name: "personView", params: { id } });
 };
 
 const setSaveInput = async (type: "desc" | "name") => {
@@ -273,13 +274,11 @@ const demote = (memberId: string) =>
     }),
   );
 
-const getUser = async () => {
+const getCreator = async () => {
+  const id = roomStore.roomDetail?.created_by;
+  if (!id) return;
   try {
-    const response = await apiClient.get<ApiResponse<User>>(
-      `/users/${roomStore.roomDetail?.created_by}`,
-    );
-
-    creatorGroup.value = response.data;
+    creatorGroup.value = await getPerson(id);
   } catch (error) {
     console.error(error);
   }
@@ -388,7 +387,7 @@ watch(
   () => roomStore.roomDetail,
   () => {
     if (!roomStore.roomDetail?.id) return;
-    getUser();
+    getCreator();
   },
   {
     immediate: true,
@@ -731,7 +730,7 @@ onUnmounted(() => confirm.close());
       <!-- Member List -->
       <div v-for="member in groupMembers" :key="member.user_id">
         <button
-          @click="toggleContactInfo(member.user_id)"
+          @click="openProfile(member.user_id)"
           @contextmenu.prevent="toggleContextMember($event, member)"
           class="hover:bg-neutral-border/50 w-full flex items-center gap-4 justify-between cursor-pointer transition-colors rounded-lg px-6 py-3 group"
         >
@@ -756,12 +755,6 @@ onUnmounted(() => confirm.close());
                   }}
                 </p>
               </div>
-              <p
-                v-if="member.user_id !== auth.session?.user?.user_id"
-                class="text-sm truncate"
-              >
-                {{ member.email }}
-              </p>
             </div>
           </div>
           <div
@@ -852,6 +845,7 @@ onUnmounted(() => confirm.close());
     :room-id="roomStore.roomDetail?.id as string"
     :has-menu="(member) => getMemberActions(member).length > 0"
     @menu="toggleContextMember"
+    @open="(member) => openProfile(member.user_id)"
   />
 
   <!-- In the body, or the list of all members would cover it. -->

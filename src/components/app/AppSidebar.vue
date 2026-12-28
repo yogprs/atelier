@@ -3,25 +3,24 @@ import DialogEditProfile from "./DialogEditProfile.vue";
 import apiClient from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
-import type { User } from "@/types/user";
+import type { OwnProfile } from "@/types/user";
 import { Icon } from "@iconify/vue";
 import { Button, Popover, ToggleSwitch, Divider, useToast } from "primevue";
 import AvatarImage from "./AvatarImage.vue";
 import { computed, onMounted, ref } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 const route = useRoute();
+const router = useRouter();
 
 const auth = useAuthStore();
 const toast = useToast();
 
-const profile = ref<User>();
+const profile = ref<OwnProfile>();
 const currentRoute = computed(() => route.path);
 
 const getProfile = async () => {
-  const response = await apiClient.get<ApiResponse<User>>(
-    `/users/${auth.session?.user?.user_id}`,
-  );
+  const response = await apiClient.get<ApiResponse<OwnProfile>>("/users/me");
 
   profile.value = response.data;
 };
@@ -32,6 +31,7 @@ const menus = [
     icon: "ic:outline-chat",
     iconActive: "ic:baseline-chat",
     path: "/app/chats",
+    open: () => router.push("/app/chats"),
   },
   {
     name: "Calls",
@@ -78,6 +78,7 @@ onMounted(() => {
         <div :key="index" v-for="(menu, index) in menus">
           <Button
             unstyled
+            @click="menu.open?.()"
             v-tooltip.right="{
               value: menu.name,
               pt: {

@@ -91,6 +91,12 @@ const routes: Readonly<RouteRecordRaw[]> = [
         name: "chatsView",
         component: page(() => import("@/views/app/ChatsView.vue")),
       },
+      {
+        path: "people/:id",
+        name: "personView",
+        props: true,
+        component: page(() => import("@/views/app/PersonView.vue")),
+      },
     ],
   },
 ];

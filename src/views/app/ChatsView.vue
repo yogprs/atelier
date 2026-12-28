@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import GroupDetail from "@/components/app/chat/GroupDetail.vue";
 import UserDetail from "@/components/app/chat/UserDetail.vue";
+import ContactBar from "@/components/app/chat/ContactBar.vue";
 import ChatHeader from "@/components/app/ChatHeader.vue";
 import ChatMessage from "@/components/app/ChatMessage.vue";
 import DialogNewChat from "@/components/app/DialogNewChat.vue";
+import { usePersonActions } from "@/composables/usePersonActions";
 import apiClient from "@/lib/apiClient";
+import { getPerson } from "@/services/contacts/contactService";
 import { useAuthStore } from "@/stores/auth";
 import { useOutboxStore } from "@/stores/outbox";
 import { useRoomStore } from "@/stores/room";
@@ -16,7 +19,7 @@ import type {
   RoomMember,
   RoomType,
 } from "@/types/room";
-import type { User } from "@/types/user";
+import type { Person } from "@/types/user";
 import { formatDate } from "@/utils/dateFormat";
 import { toTitleCase } from "@/utils/stringFormat";
 import { Icon } from "@iconify/vue";
@@ -32,7 +35,7 @@ const toast = useToast();
 
 const scrollChat = ref<any>(null);
 
-const rooms = ref<ApiRoom[]>();
+const rooms = ref<ApiRoom[]>([]);
 const loading = ref<boolean>();
 
 // const selectedRoom = ref<Pick<
@@ -42,7 +45,8 @@ const loading = ref<boolean>();
 // const selectedRoomId = ref<string | null>();
 // const selectedTargetUserId = ref<string | null>();
 // const roomDetail = ref<RoomDetail | null>();
-const userDetail = ref<User | null>();
+const userDetail = ref<Person | null>(null);
+const { busy, add, remove, block, unblock } = usePersonActions(userDetail);
 const showDialog = ref(false);
 const showDetail = ref(false);
 
@@ -50,6 +54,8 @@ const lastProcessedTriggerRef = ref<number>(-1);
 
 onMounted(() => {
   getRooms();
+  // The connection may have come back while another page was open.
+  outbox.retryAll();
 });
 
 const getLastMessageUser = (id: string, username: string) => {
@@ -93,8 +99,8 @@ const activeRoom = (room: ApiRoom): boolean => {
 const scrollToTop = async () => {
   await nextTick();
 
-  const el = scrollChat.value;
-  el.scrollTop = 0;
+  // Another page can be open by now.
+  if (scrollChat.value) scrollChat.value.scrollTop = 0;
 };
 
 const selectRoom = (idRoom: string, idUser: string, roomType: RoomType) => {
@@ -114,12 +120,12 @@ const getRooms = async () => {
   loading.value = true;
   try {
     const response = await apiClient.get<ApiResponse<ApiRoom[]>>("/room/");
-    rooms.value = response.data;
+    rooms.value = response.data ?? [];
 
     // A chat opened as new has a room once either side has written.
     const selected = roomStore.selectedRoom;
     if (selected?.targetUserId && !selected.id) {
-      const room = rooms.value?.find(
+      const room = rooms.value.find(
         (r) => r.target_user_id === selected.targetUserId,
       );
       if (room) roomStore.setSelectedRoom({ ...selected, id: room.id });
@@ -134,7 +140,7 @@ const getRooms = async () => {
 /** The user is no longer in a group, or it was deleted. */
 const closeGroup = (id: string) => {
   if (roomStore.selectedRoom?.id !== id) return;
-  const name = rooms.value?.find((room) => room.id === id)?.name;
+  const name = rooms.value.find((room) => room.id === id)?.name;
   roomStore.setSelectedRoom(null);
   toast.add({
     severity: "info",
@@ -168,13 +174,11 @@ const getUser = async () => {
   const targetUserId = roomStore.selectedRoom?.targetUserId;
   if (!targetUserId) return;
   try {
-    const response = await apiClient.get<ApiResponse<User>>(
-      `/users/${targetUserId}`,
-    );
+    const person = await getPerson(targetUserId);
 
     // Another chat was opened while this was loading.
     if (roomStore.selectedRoom?.targetUserId !== targetUserId) return;
-    userDetail.value = response.data;
+    userDetail.value = person;
   } catch (error) {
     console.error(error);
   }
@@ -188,7 +192,7 @@ watch(
     userDetail.value = null;
     roomStore.roomDetail = null;
     if (roomStore.selectedRoom?.roomType === "group") {
-      roomStore.getRoomDetail(roomStore.selectedRoom?.id as string);
+      refreshGroup();
     } else {
       getUser();
     }
@@ -248,7 +252,7 @@ watch(
 
     if (!isChatMessage) return;
 
-    rooms.value = (rooms.value as ApiRoom[]).map((room) => {
+    rooms.value = rooms.value.map((room) => {
       if (room.id !== msg.room_id) return room;
 
       return {
@@ -264,13 +268,13 @@ watch(
       };
     });
 
-    const index = (rooms.value as ApiRoom[]).findIndex(
+    const index = rooms.value.findIndex(
       (room) => room.id === msg.room_id,
     );
 
-    if (index !== undefined && index > 0) {
-      const [room] = (rooms.value as ApiRoom[]).splice(index, 1) as ApiRoom[];
-      rooms.value?.unshift(room);
+    if (index > 0) {
+      const [room] = rooms.value.splice(index, 1);
+      rooms.value.unshift(room);
     }
   },
   {
@@ -315,7 +319,7 @@ watch(
       roomStore.setSelectedRoom(null);
       showDetail.value = false;
     } else if (roomStore.updatedType === "create") {
-      roomStore.setSelectedMembers(null);
+      roomStore.setSelectedMembers([]);
     }
 
     roomStore.setUpdated(false, null);
@@ -472,13 +476,40 @@ watch(
               }"
             />
 
+            <ContactBar
+              v-if="
+                userDetail?.is_contact === false &&
+                userDetail.is_blocked === false
+              "
+              :username="userDetail.username"
+              :busy="busy"
+              @add="add"
+              @block="block"
+            />
+
             <ChatMessage
               class="flex-1 min-h-0"
               :key="roomStore.conversationKey as string"
               :conversation="roomStore.conversationKey as string"
               :id-user="roomStore.selectedRoom?.targetUserId"
               :id-room="roomStore.selectedRoom?.id"
-            />
+            >
+              <template v-if="userDetail?.is_blocked" #composer>
+                <div
+                  class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-neutral-border px-4 py-3"
+                >
+                  <p class="text-sm text-neutral-600">
+                    You blocked {{ userDetail.username }}.
+                  </p>
+                  <Button
+                    size="small"
+                    label="Unblock"
+                    :disabled="busy"
+                    @click="unblock"
+                  />
+                </div>
+              </template>
+            </ChatMessage>
           </div>
         </div>
 
@@ -490,12 +521,12 @@ watch(
           >
             <UserDetail
               v-if="roomStore.selectedRoom?.roomType === 'direct' && userDetail"
-              :user="{
-                name: userDetail.username,
-                phone: userDetail.email,
-                about: userDetail.about || '',
-                avatarUrl: userDetail.avatar,
-              }"
+              :person="userDetail"
+              :busy="busy"
+              @add="add"
+              @remove="remove"
+              @block="block"
+              @unblock="unblock"
               @close="showDetail = false"
             />
             <GroupDetail

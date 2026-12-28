@@ -701,8 +701,10 @@ onUnmounted(() => {
           </template>
         </Button>
       </Transition>
+      <!-- Shown in place of the input area, when nothing can be sent. -->
+      <slot name="composer" />
       <!-- Input area -->
-      <div class="w-full bg-transparent pb-2">
+      <div v-if="!$slots.composer" class="w-full bg-transparent pb-2">
         <!-- Pending Attachments Preview (WhatsApp style) -->
         <Transition
           enter-active-class="transition-all duration-300 ease-out"

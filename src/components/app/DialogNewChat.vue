@@ -19,8 +19,6 @@ const visible = defineModel<boolean>("visible", {
 
 const viewType = ref<"direct" | "groupMember" | "group">("direct");
 // const title = ref<"New Chat" | "New Group">("New Chat");
-// const selectedMembers = ref<Pick<User, "id" | "avatar" | "username">[]>([]);
-const selectedMembers = ref<string[]>([]);
 
 const title = computed(() => {
   if (viewType.value === "groupMember") {
@@ -44,14 +42,6 @@ const onBackdropClick = () => {
   if (!props.persistent) {
     close();
   }
-};
-
-const continueCreateGroup = (
-  type: "direct" | "groupMember" | "group",
-  users: string[],
-) => {
-  selectedMembers.value = users;
-  viewType.value = type;
 };
 
 const setType = (type: "direct" | "groupMember" | "group") => {
@@ -124,7 +114,7 @@ const setType = (type: "direct" | "groupMember" | "group") => {
 
           <GroupMembers
             v-else-if="viewType === 'groupMember'"
-            @continue="continueCreateGroup"
+            @continue="setType"
           />
 
           <NewGroup v-else @visible="close" />

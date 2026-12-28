@@ -3,12 +3,12 @@ import { reactive, ref } from "vue";
 import AvatarImage from "./AvatarImage.vue";
 import ImageCropper from "./ImageCropper.vue";
 import { Icon } from "@iconify/vue";
-import { Button, InputText, Message, ToggleSwitch } from "primevue";
+import { Button, InputText, Message, ToggleSwitch, useToast } from "primevue";
 import { Form, type FormSubmitEvent } from "@primevue/forms";
 import { zodResolver } from "@primevue/forms/resolvers/zod";
 import z from "zod";
 import type { BodyCreateGroup } from "@/types/room.ts";
-import apiClient from "@/lib/apiClient.ts";
+import apiClient, { ApiError, getErrorReason } from "@/lib/apiClient.ts";
 import type { ApiResponse } from "@/types/general.ts";
 import { useRoomStore } from "@/stores/room.ts";
 
@@ -17,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const roomStore = useRoomStore();
+const toast = useToast();
 
 const fileInput = ref<HTMLInputElement | null>(null);
 const previewImage = ref<string | null>();
@@ -73,7 +74,7 @@ const onFormSubmit = async ({ valid, values }: FormSubmitEvent) => {
     name: values?.nameGroup,
     room_type: "group",
     is_private: values?.isPrivate,
-    members: roomStore.selectedMembers ?? [],
+    members: roomStore.selectedMembers.map((member) => member.id),
   };
 
   if (values?.aboutGroup) {
@@ -98,6 +99,16 @@ const createGroup = async (body: BodyCreateGroup): Promise<void> => {
     emit("visible", false);
   } catch (error) {
     console.error(error);
+    toast.add({
+      severity: "error",
+      summary: "Failed to create the group.",
+      detail:
+        // People cannot be added by someone they blocked.
+        error instanceof ApiError && error.status === 403
+          ? "One of the people you chose cannot be added."
+          : getErrorReason(error),
+      life: 5000,
+    });
   }
 };
 </script>
