@@ -34,7 +34,7 @@ const navLinks = [
 ];
 
 const heroNotes = [
-  "End-to-end encrypted",
+  "Encrypted in transit",
   "No algorithms",
   "Web & Android",
 ];
@@ -50,7 +50,7 @@ const features = [
     index: "02",
     icon: "lucide:shield-check",
     title: "Private by default",
-    body: "End-to-end encryption and considered permissions keep every conversation between the people who are in it.",
+    body: "Every connection is encrypted, you choose who is in your groups, and you can block anyone who should not reach you.",
   },
   {
     index: "03",
@@ -446,10 +446,10 @@ onUnmounted(() => {
                   </span>
                   <div>
                     <p class="text-[11px] font-semibold text-on-surface">
-                      End-to-end encrypted
+                      Encrypted in transit
                     </p>
                     <p class="text-[10px] text-on-surface-variant">
-                      Only you and your team
+                      On every connection
                     </p>
                   </div>
                 </div>
@@ -652,7 +652,7 @@ onUnmounted(() => {
           </div>
 
           <p class="mt-10 text-center text-xs text-on-surface-variant/70">
-            All plans include end-to-end encryption. Cancel anytime.
+            All plans use encrypted connections. Cancel anytime.
           </p>
         </div>
       </section>

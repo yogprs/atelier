@@ -697,15 +697,6 @@ onUnmounted(() => {
 
     <!-- Group Settings -->
     <div class="flex flex-col mb-2 shadow-sm">
-      <div class="px-6 py-4 flex flex-col cursor-pointer transition-colors">
-        <div class="flex items-center gap-3 mb-1">
-          <Icon icon="carbon:locked" class="text-xl" />
-          <span class="text-base">Encryption</span>
-        </div>
-        <span class="text-sm ml-8"
-          >Messages and calls are end-to-end encrypted. Tap to verify.</span
-        >
-      </div>
       <div
         class="px-6 py-4 flex items-center justify-between cursor-pointer transition-colors"
       >
