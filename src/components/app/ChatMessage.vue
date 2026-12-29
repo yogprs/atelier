@@ -7,6 +7,7 @@ import type {
 } from "@/types/chatMessage";
 import apiClient from "@/lib/apiClient";
 import type { RoomMessage } from "@/types/room";
+import type { MessageAck, MessageEdit } from "@/types/websocket";
 import { formatDay, formatTime } from "@/utils/dateFormat";
 import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
@@ -444,6 +445,55 @@ const syncMessages = async () => {
   }
 };
 
+/** Show a message that was just written, by someone else or on another device. */
+const receiveMessage = (message: Message) => {
+  const isKnown = messages.value.some((m) => m.id === message.id);
+  // Measured before the message is shown, because photos are tall.
+  const el = scrollMessage.value;
+  // The chat was closed while this was loading.
+  if (!el) return;
+  const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+  insertMessage(message);
+
+  if (isKnown) return;
+  if (distanceFromBottom < 100) {
+    scrollToDown();
+  } else {
+    showScrollToBottom.value = true;
+  }
+};
+
+/** Something this user wrote was stored. Load it when this tab does not have it. */
+const acknowledge = async (ack: MessageAck) => {
+  if (
+    outbox.sentIds.has(ack.client_message_id ?? "") ||
+    messages.value.some((m) => m.id === ack.message_id)
+  ) {
+    return;
+  }
+
+  // Not simply after the newest one, because a reply can be here already.
+  const time = Date.parse(ack.timestamp);
+  const previous = messages.value
+    .filter((m) => Date.parse(m.timestamp) < time)
+    .at(-1);
+  if (!previous) return syncMessages();
+
+  try {
+    const response = await apiClient.get<ApiResponse<RoomMessage>>(
+      `/message/${ack.room_id}?limit=${pageLimit.value}&after_message_id=${previous.id}`,
+    );
+    response.data?.messages?.forEach(receiveMessage);
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+const editMessage = ({ id, content }: MessageEdit) => {
+  const message = messages.value.find((m) => m.id === id);
+  if (message) message.content = content;
+};
+
 /** Find the room of a direct chat that was opened from the user list. */
 const findDirectRoom = async () => {
   try {
@@ -568,6 +618,11 @@ watch(
       return;
     }
 
+    if (msg.room_id === roomId.value) {
+      if (msg.type === "message.ack") acknowledge(msg.data.data);
+      if (msg.type === "message_updated") editMessage(msg.data.data);
+    }
+
     const isChatMessage =
       msg.room_id === roomId.value &&
       (msg.type === "text" ||
@@ -592,20 +647,7 @@ watch(
         files: msg.files,
       };
 
-      const isKnown = messages.value.some((m) => m.id === incomingMessage.id);
-      // Measured before the message is shown, because photos are tall.
-      const el = scrollMessage.value;
-      const distanceFromBottom =
-        el.scrollHeight - el.scrollTop - el.clientHeight;
-      insertMessage(incomingMessage);
-
-      if (!isKnown) {
-        if (distanceFromBottom < 100) {
-          scrollToDown();
-        } else {
-          showScrollToBottom.value = true;
-        }
-      }
+      receiveMessage(incomingMessage);
     }
     websocket.setLastMessage(null);
   },
