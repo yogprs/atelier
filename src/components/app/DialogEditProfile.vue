@@ -9,12 +9,15 @@ import { useAuthStore } from "@/stores/auth";
 import type { ApiResponse } from "@/types/general";
 import type { OwnProfile } from "@/types/user";
 import { getPictureProblem } from "@/utils/pictureCheck";
+import { useBackCloses } from "@/composables/useBackCloses";
 
 const visible = defineModel<boolean>("visible", {
   default: false,
 });
 
 const emit = defineEmits(["profileUpdated"]);
+
+useBackCloses(visible);
 
 const toast = useToast();
 const auth = useAuthStore();

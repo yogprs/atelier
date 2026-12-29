@@ -7,15 +7,18 @@ import { defineStore } from "pinia";
 /** Kept whole, because someone found by a search is in no list to look up again. */
 export type SelectedMember = Pick<Person, "id" | "avatar" | "username">;
 
+export interface SelectedRoom {
+  /** Null while a direct chat has no room yet. */
+  id: string | null;
+  targetUserId: string | null;
+  roomType: RoomType;
+}
+
 interface RoomState {
   isUpdated: boolean;
   updatedType: "create" | "update" | "leave" | "message" | null;
   roomDetail: RoomDetail | null;
-  selectedRoom: {
-    id: string | null;
-    targetUserId: string | null;
-    roomType: RoomType;
-  } | null;
+  selectedRoom: SelectedRoom | null;
   /** Chosen for a new group. */
   selectedMembers: SelectedMember[];
 }
@@ -67,13 +70,7 @@ export const useRoomStore = defineStore("room", {
       if (this.selectedRoom?.id === id) this.setUpdated(true, "leave");
     },
 
-    setSelectedRoom(
-      selectedRoom: {
-        id: string | null;
-        targetUserId: string | null;
-        roomType: RoomType;
-      } | null,
-    ) {
+    setSelectedRoom(selectedRoom: SelectedRoom | null) {
       this.selectedRoom = selectedRoom;
     },
 

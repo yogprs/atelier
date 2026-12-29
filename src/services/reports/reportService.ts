@@ -31,6 +31,8 @@ export const sendReport = (report: {
   room_id?: string;
   reason: ReportReason;
   note: string;
+  /** The same for every try, so that a lost answer does not make a second report. */
+  client_report_id: string;
 }) => apiClient.post("/reports", report);
 
 const MISSING: Record<ReportType, string> = {
