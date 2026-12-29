@@ -112,7 +112,9 @@ export const useWebSocketStore = defineStore("websocket", {
         }
 
         const msg: BroadcastMessage = {
-          room_id: parsed?.room_id,
+          // An ack only names the room in its data.
+          room_id:
+            parsed?.room_id ?? (parsed?.data as WsIncomingMessage)?.room_id,
           // Messages have a message_type, changes to a room only a type.
           type: parsed?.message_type ?? parsed?.type ?? "",
           title: parsed?.title,

@@ -5,7 +5,6 @@ import type { DirectRoomMeta } from "@/types/direct";
 import type { UploadBatch } from "@/types/upload";
 import { sendAttachments } from "@/services/upload/uploadService";
 import { defineStore } from "pinia";
-import { useRoomStore } from "./room";
 
 const SEND_TIMEOUT_MS = 20_000;
 
@@ -37,6 +36,10 @@ interface OutboxState {
   items: OutboxMessage[];
   /** Stored messages, waiting for the open chat to show them. */
   delivered: DeliveredMessage[];
+  /** The newest stored message, for the list of chats. */
+  lastSent: Message | null;
+  /** The `client_message_id` of everything sent from this tab, delivered or not. */
+  sentIds: Set<string>;
   /** Text typed but not sent, by conversation. */
   drafts: Record<string, string>;
   /** Files chosen but not sent, by conversation. */
@@ -66,6 +69,8 @@ export const useOutboxStore = defineStore("outbox", {
   state: (): OutboxState => ({
     items: [],
     delivered: [],
+    lastSent: null,
+    sentIds: new Set(),
     drafts: {},
     draftFiles: {},
   }),
@@ -82,6 +87,7 @@ export const useOutboxStore = defineStore("outbox", {
     }) {
       const id = crypto.randomUUID();
       const files = message.files ?? [];
+      this.sentIds.add(id);
       this.items.push({
         id,
         client_message_id: id,
@@ -186,6 +192,7 @@ export const useOutboxStore = defineStore("outbox", {
           sent = await sendAttachments({
             roomId: item.room_id,
             content: item.content,
+            clientMessageId: item.client_message_id,
             files: item.files,
             batch: item.batch,
             setBatch: (batch) => {
@@ -224,7 +231,7 @@ export const useOutboxStore = defineStore("outbox", {
       sent: Omit<DeliveredMessage, "conversation">,
     ) {
       this.delivered.push({ conversation, ...sent });
-      useRoomStore().setUpdated(true, "message");
+      this.lastSent = sent.message;
     },
   },
 });

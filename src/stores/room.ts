@@ -16,7 +16,7 @@ export interface SelectedRoom {
 
 interface RoomState {
   isUpdated: boolean;
-  updatedType: "create" | "update" | "leave" | "message" | null;
+  updatedType: "create" | "update" | "leave" | null;
   roomDetail: RoomDetail | null;
   selectedRoom: SelectedRoom | null;
   /** Chosen for a new group. */
