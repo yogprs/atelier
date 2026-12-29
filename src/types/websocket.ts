@@ -24,8 +24,9 @@ export interface WsIncomingMessage {
   reply_to?: string | null; // `json:"reply_to,omitempty"` (UUID as string)
   message_id?: string;
   /**
-   * new_room, room_updated or room_removed, with only a room_id. relation_updated has
-   * no room, and a RelationUpdate as its data. account_notice has neither.
+   * new_room has the ApiRoom as its data. room_updated and room_removed only have a
+   * room_id. message.ack has a MessageAck and message_updated a MessageEdit.
+   * relation_updated has no room, and a RelationUpdate. account_notice has nothing.
    */
   type?: string;
   body?: string;
@@ -34,6 +35,21 @@ export interface WsIncomingMessage {
   timestamp?: number | string; // number for epoch, string for ISO (time.Time)
   attachments?: string[]; // `json:"attachments,omitempty"` — from MessageResponse
   files?: AttachmentFile[]; // `json:"files,omitempty"` — from MessageResponse
+}
+
+/** A message of this user was stored. Every tab hears about it. */
+export interface MessageAck {
+  room_id: string;
+  client_message_id?: string;
+  message_id: string;
+  timestamp: string;
+}
+
+/** Someone changed the text of a message. */
+export interface MessageEdit {
+  id: string;
+  room_id: string;
+  content: string;
 }
 
 export interface WebSocketState {

@@ -8,14 +8,13 @@ import DialogNewChat from "@/components/app/DialogNewChat.vue";
 import { useChatPage } from "@/composables/useChatPage";
 import { usePersonActions } from "@/composables/usePersonActions";
 import { useReport } from "@/composables/useReport";
-import apiClient from "@/lib/apiClient";
+import { useRoomList } from "@/composables/useRoomList";
 import { getPerson } from "@/services/contacts/contactService";
 import { useAuthStore } from "@/stores/auth";
 import { useOutboxStore } from "@/stores/outbox";
 import { applyRelation, useRelationUpdates } from "@/stores/relation";
 import { useRoomStore } from "@/stores/room";
 import { useWebSocketStore } from "@/stores/websocket";
-import type { ApiResponse } from "@/types/general";
 import type {
   ApiRoom,
   LastMessage,
@@ -38,9 +37,6 @@ const toast = useToast();
 useChatPage();
 
 const scrollChat = ref<any>(null);
-
-const rooms = ref<ApiRoom[]>([]);
-const loading = ref<boolean>();
 
 // const selectedRoom = ref<Pick<
 //   ApiRoom,
@@ -75,10 +71,8 @@ useRelationUpdates((update) => {
 const showDialog = ref(false);
 const showDetail = ref(false);
 
-const lastProcessedTriggerRef = ref<number>(-1);
-
 onMounted(() => {
-  getRooms();
+  loadRooms();
   // The connection may have come back while another page was open.
   outbox.retryAll();
 });
@@ -128,6 +122,16 @@ const scrollToTop = async () => {
   if (scrollChat.value) scrollChat.value.scrollTop = 0;
 };
 
+const {
+  rooms,
+  loadRooms,
+  showMessage,
+  addRoom,
+  removeRoom,
+  editMessage,
+  acknowledge,
+} = useRoomList(scrollToTop);
+
 const selectRoom = (idRoom: string, idUser: string, roomType: RoomType) => {
   roomStore.setSelectedRoom({
     id: idRoom,
@@ -139,27 +143,6 @@ const selectRoom = (idRoom: string, idUser: string, roomType: RoomType) => {
   //   target_user_id: idUser ?? null,
   //   room_type: roomType,
   // };
-};
-
-const getRooms = async () => {
-  loading.value = true;
-  try {
-    const response = await apiClient.get<ApiResponse<ApiRoom[]>>("/room/");
-    rooms.value = response.data ?? [];
-
-    // A chat opened as new has a room once either side has written.
-    const selected = roomStore.selectedRoom;
-    if (selected?.targetUserId && !selected.id) {
-      const room = rooms.value.find(
-        (r) => r.target_user_id === selected.targetUserId,
-      );
-      if (room) roomStore.setSelectedRoom({ ...selected, id: room.id });
-    }
-  } catch (e) {
-    console.error(e);
-  } finally {
-    loading.value = false;
-  }
 };
 
 /** The user is no longer in a group, or it was deleted. */
@@ -247,85 +230,54 @@ watch(
 //   },
 // );
 
+// Without `immediate`: what happened before is in the list that is loaded first.
 watch(
   () => websocket.triggerUpdate,
   () => {
-    if (websocket.triggerUpdate === lastProcessedTriggerRef.value) return;
-
-    lastProcessedTriggerRef.value = websocket.triggerUpdate;
-
     const msg = websocket.lastMessage;
+    if (!msg?.room_id) return;
 
-    if (!msg || !msg.room_id) return;
-
-    if (msg.type === "room_removed") closeGroup(msg.room_id);
-    if (
-      msg.type === "room_updated" &&
-      msg.room_id === roomStore.selectedRoom?.id
-    ) {
-      refreshGroup();
-    }
-
-    const isChatMessage = [
-      "text",
-      "image",
-      "file",
-      "mixed",
-      "message",
-      "message_group",
-    ].includes(msg.type);
-
-    if (!isChatMessage) return;
-
-    rooms.value = rooms.value.map((room) => {
-      if (room.id !== msg.room_id) return room;
-
-      return {
-        ...room,
-        last_message: {
+    switch (msg.type) {
+      case "text":
+      case "image":
+      case "file":
+      case "mixed":
+      case "message":
+      case "message_group":
+        showMessage(msg.room_id, {
           id: msg.message_id ?? `temp-${Date.now()}`,
           content: msg.body ?? "",
           user_id: msg.sender_id ?? "",
           user_name: msg.sender_name ?? "",
-          message_type: msg.type ?? "text",
+          message_type: msg.type,
           timestamp: new Date(msg.timestamp ?? Date.now()).toISOString(),
-        },
-      };
-    });
-
-    const index = rooms.value.findIndex(
-      (room) => room.id === msg.room_id,
-    );
-
-    if (index > 0) {
-      const [room] = rooms.value.splice(index, 1);
-      rooms.value.unshift(room);
+        });
+        break;
+      case "message.ack":
+        acknowledge(msg.data.data);
+        break;
+      case "message_updated":
+        editMessage(msg.data.data);
+        break;
+      case "new_room":
+        addRoom(msg.data.data);
+        break;
+      case "room_removed":
+        closeGroup(msg.room_id);
+        removeRoom(msg.room_id);
+        break;
+      case "room_updated":
+        if (msg.room_id === roomStore.selectedRoom?.id) refreshGroup();
+        loadRooms();
+        break;
     }
-  },
-  {
-    immediate: true,
-  },
-);
-
-watch(
-  () => websocket.lastMessage,
-  async () => {
-    if (!websocket.lastMessage) return;
-    const { type } = websocket.lastMessage;
-    await getRooms();
-    // Only a message or a new chat moves to the top of the list.
-    if (type !== "room_updated" && type !== "room_removed") scrollToTop();
-    websocket.setLastMessage(null);
-  },
-  {
-    immediate: true,
   },
 );
 
 watch(
   () => websocket.reconnectCount,
   () => {
-    getRooms();
+    loadRooms();
     refreshGroup();
     getUser();
     outbox.retryAll();
@@ -337,7 +289,7 @@ watch(
   () => {
     if (!roomStore.isUpdated) return;
 
-    getRooms();
+    loadRooms();
 
     if (roomStore.updatedType === "update") {
       roomStore.getRoomDetail(roomStore.selectedRoom?.id as string);
