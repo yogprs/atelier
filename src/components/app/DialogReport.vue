@@ -187,11 +187,15 @@ const send = async (): Promise<void> => {
     :pt="{
       root: 'bg-white! rounded-2xl! shadow-2xl! border border-neutral-100! text-black! max-w-[calc(100vw-2rem)]',
       title: 'wrap-anywhere',
+      header: 'gap-2',
     }"
   >
     <form id="report" class="flex flex-col gap-5" @submit.prevent="send">
-      <fieldset class="flex flex-col gap-3" :disabled="sending">
-        <legend class="mb-3 text-sm font-medium text-neutral-700">
+      <fieldset
+        class="flex flex-col gap-3 pointer-coarse:gap-0"
+        :disabled="sending"
+      >
+        <legend class="mb-3 pointer-coarse:mb-1 text-sm font-medium text-neutral-700">
           What is wrong?
         </legend>
         <div
@@ -205,7 +209,7 @@ const send = async (): Promise<void> => {
             name="reason"
             :value="value"
           />
-          <label :for="`reason-${value}`" class="flex-1 cursor-pointer text-sm">
+          <label :for="`reason-${value}`" class="flex-1 cursor-pointer text-sm pointer-coarse:py-3">
             {{ label }}
           </label>
         </div>
@@ -232,7 +236,7 @@ const send = async (): Promise<void> => {
           binary
           :disabled="sending"
         />
-        <label for="also-block" class="cursor-pointer text-sm wrap-anywhere">
+        <label for="also-block" class="cursor-pointer text-sm wrap-anywhere pointer-coarse:py-3">
           Also block {{ about?.name }}
         </label>
       </div>
@@ -243,7 +247,10 @@ const send = async (): Promise<void> => {
           binary
           :disabled="sending"
         />
-        <label for="also-leave" class="cursor-pointer text-sm">
+        <label
+          for="also-leave"
+          class="cursor-pointer text-sm pointer-coarse:py-3"
+        >
           Also leave this group
         </label>
       </div>

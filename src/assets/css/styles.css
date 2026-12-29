@@ -40,8 +40,94 @@
   --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* For icon buttons: a finger needs about 44 px. Nothing changes for a mouse. */
+@utility touch-target {
+  @media (pointer: coarse) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    justify-content: center;
+    align-items: center;
+  }
+}
+
+/* The same for what has to stay small. It needs a position, like `relative`. */
+@utility touch-area {
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 2.75rem;
+      height: 2.75rem;
+      translate: -50% -50%;
+    }
+  }
+}
+
+:root {
+  /* What the browser and the keyboard leave of the screen, see useVisibleHeight. */
+  --visible-height: 100dvh;
+  /* The line at the bottom of an iPhone, and the notch of one that lies on its side. */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* The keyboard covers that line. */
+:root[data-keyboard] {
+  --safe-bottom: 0px;
+}
+
 body,
 #app {
   width: 100%;
-  height: 100vh;
+  height: var(--visible-height);
+}
+
+#app {
+  padding-right: var(--safe-right);
+  padding-left: var(--safe-left);
+}
+
+/* PrimeVue. These are not in a layer, because its own styles are not either. */
+.p-dialog-mask {
+  height: var(--visible-height) !important;
+}
+
+.p-toast,
+.p-image-toolbar {
+  margin-right: var(--safe-right);
+}
+
+/* A finger cannot point at a button, and the label stayed there after a tap. */
+@media (hover: none) {
+  .p-tooltip {
+    display: none !important;
+  }
+}
+
+.p-toast-message-text {
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  /* iOS zooms in on a field with smaller letters, and stays zoomed in. */
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
+  .p-button,
+  .p-inputtext,
+  select {
+    min-height: 2.75rem;
+  }
+
+  .p-button-icon-only,
+  .p-toast-close-button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }

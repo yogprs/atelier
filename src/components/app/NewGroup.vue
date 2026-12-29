@@ -155,7 +155,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="px-6 p-2">
+  <div class="p-2 sm:px-6">
     <Form
       v-slot="$form"
       :initialValues
@@ -169,11 +169,11 @@ onUnmounted(() => {
       >
         <AvatarImage :src="previewImage" alt="Group Avatar" kind="group" />
         <div
-          class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center transition-all"
+          class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center transition-all pointer-coarse:top-auto pointer-coarse:flex pointer-coarse:py-2"
         >
           <div class="flex flex-col items-center text-white">
-            <Icon icon="carbon:camera" class="text-xl mb-1" />
-            <span class="text-xs">{{
+            <Icon icon="carbon:camera" class="text-xl mb-1 pointer-coarse:mb-0" />
+            <span class="text-xs pointer-coarse:hidden">{{
               `${avatarFile ? "Change" : "Add"} group avatar`
             }}</span>
           </div>
@@ -255,7 +255,7 @@ onUnmounted(() => {
           type="submit"
           unstyled
           :disabled="creating"
-          class="flex gap-4 p-2 my-1 items-center rounded-xl cursor-pointer disabled:cursor-default disabled:opacity-50"
+          class="flex gap-4 p-2 my-1 pointer-coarse:min-h-11 items-center rounded-xl cursor-pointer disabled:cursor-default disabled:opacity-50"
         >
           <template #default>
             <div class="flex gap-2">

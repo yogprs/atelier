@@ -156,7 +156,7 @@ onMounted(() => {
     header="Edit Profile"
     :style="{ width: '400px' }"
     :pt="{
-      root: 'bg-white/90! rounded-2xl! shadow-2xl! border border-neutral-100! text-black!',
+      root: 'bg-white/90! rounded-2xl! shadow-2xl! border border-neutral-100! text-black! max-w-[calc(100vw-2rem)]',
       header: 'px-6 pt-6 pb-4 border-b border-neutral-100!',
       content: 'px-6 py-4',
       footer: 'px-6 pb-6 pt-2',
@@ -173,10 +173,16 @@ onMounted(() => {
 
           <!-- Hover Overlay -->
           <div
-            class="absolute inset-0 bg-black/40 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 backdrop-blur-[1px]"
+            class="absolute inset-0 bg-black/40 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 pointer-coarse:top-auto pointer-coarse:py-1 pointer-coarse:opacity-100 transition-opacity duration-300 backdrop-blur-[1px]"
           >
-            <Icon icon="lucide:camera" class="size-6 text-white mb-1" />
-            <span class="text-white text-xs font-medium">Change</span>
+            <Icon
+              icon="lucide:camera"
+              class="size-6 pointer-coarse:size-5 text-white mb-1 pointer-coarse:mb-0"
+            />
+            <span
+              class="text-white text-xs font-medium pointer-coarse:hidden"
+              >Change</span
+            >
           </div>
         </div>
         <input

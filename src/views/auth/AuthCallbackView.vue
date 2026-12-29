@@ -112,7 +112,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="w-full min-h-screen flex items-center justify-center px-6">
+  <div class="w-full min-h-full flex items-center justify-center px-6">
     <div
       class="w-full max-w-md bg-neutral-white border border-neutral-border rounded-2xl shadow-xl p-8 flex flex-col items-center text-center gap-5"
     >

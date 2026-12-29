@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
+import { useSearchHint } from "@/composables/useSearchHint";
 import { useRoomStore } from "@/stores/room";
 import type { Person } from "@/types/user";
 import { Icon } from "@iconify/vue";
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 const roomStore = useRoomStore();
 const router = useRouter();
 
+const searchHint = useSearchHint();
 const search = ref("");
 const contactList = ref<InstanceType<typeof ContactList>>();
 
@@ -33,7 +35,7 @@ const openPerson = (person: Person) => {
 </script>
 
 <template>
-  <div class="px-6 py-5">
+  <div class="px-2 py-5 sm:px-6">
     <Form class="h-12.5 px-2" @submit="contactList?.findPeople()">
       <InputGroup
         class="bg-neutral-inputBg! border border-neutral-300 text-neutral-400! rounded-xl h-12 overflow-hidden px-2 items-center shadow"
@@ -42,7 +44,7 @@ const openPerson = (person: Person) => {
           type="submit"
           unstyled
           aria-label="Find on Atelier"
-          class="flex gap-4 p-2 my-1 items-center rounded-xl cursor-pointer"
+          class="touch-target flex gap-4 p-2 my-1 pointer-coarse:my-0 items-center rounded-xl cursor-pointer"
         >
           <template #icon>
             <span>
@@ -56,7 +58,7 @@ const openPerson = (person: Person) => {
           name="search"
           type="text"
           fluid
-          placeholder="Search a contact, or a full username or email"
+          :placeholder="searchHint"
           aria-label="Search people"
           autocomplete="off"
           maxlength="100"

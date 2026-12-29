@@ -340,7 +340,7 @@ watch(
                 },
               }"
               unstyled
-              class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+              class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
             >
               <template #icon>
                 <Icon icon="bx:message-add" class="size-6 text-primary-base" />
@@ -359,7 +359,7 @@ watch(
                 },
               }"
               unstyled
-              class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+              class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
             >
               <template #icon>
                 <Icon
@@ -371,7 +371,7 @@ watch(
           </div>
         </div>
         <div ref="scrollChat" class="w-full h-full overflow-y-auto scroll-chat">
-          <div class="flex flex-col gap-2 px-4">
+          <div class="flex flex-col gap-2 px-4 sm:pb-(--safe-bottom)">
             <div :key="room.id" v-for="room in rooms" class="w-full">
               <div
                 @click="
@@ -481,9 +481,9 @@ watch(
             >
               <template v-if="userDetail?.is_blocked" #composer>
                 <div
-                  class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-neutral-border px-4 py-3"
+                  class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-neutral-border px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
                 >
-                  <p class="text-sm text-neutral-600">
+                  <p class="text-center text-sm text-neutral-600 wrap-anywhere">
                     You blocked {{ userDetail.username }}.
                   </p>
                   <Button
@@ -502,7 +502,7 @@ watch(
         <Transition name="slide-right">
           <div
             v-if="showDetail && roomStore.selectedRoom"
-            class="absolute right-0 top-0 h-full w-full max-w-md z-50 bg-white shadow-[-10px_0_30px_-15px_rgba(0,0,0,0.1)]"
+            class="absolute right-0 top-0 h-full w-full max-w-md max-lg:max-w-none z-50 bg-white shadow-[-10px_0_30px_-15px_rgba(0,0,0,0.1)]"
           >
             <UserDetail
               v-if="roomStore.selectedRoom?.roomType === 'direct' && userDetail"

@@ -71,7 +71,7 @@ const goBack = () => {
       <button
         type="button"
         aria-label="Back"
-        class="flex cursor-pointer items-center justify-center rounded-full p-2 transition-colors hover:bg-neutral-border/50"
+        class="touch-target flex cursor-pointer items-center justify-center rounded-full p-2 transition-colors hover:bg-neutral-border/50"
         @click="goBack"
       >
         <Icon icon="material-symbols:arrow-left-alt" class="size-6" />
@@ -100,7 +100,7 @@ const goBack = () => {
       >
         <RouterLink
           :to="{ name: 'personView', params: { id: person.id } }"
-          class="flex min-w-0 flex-1 items-center gap-3"
+          class="flex min-w-0 flex-1 items-center gap-3 pointer-coarse:min-h-11"
         >
           <span
             class="size-10 shrink-0 overflow-hidden rounded-full bg-neutral-border"

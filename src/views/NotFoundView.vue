@@ -9,10 +9,10 @@
       This address does not exist, or it was moved.
     </p>
     <nav class="mt-2 flex gap-6 text-sm font-medium text-primary-base">
-      <RouterLink to="/app/chats" class="hover:underline">
+      <RouterLink to="/app/chats" class="hover:underline pointer-coarse:px-1 pointer-coarse:py-3">
         Open your chats
       </RouterLink>
-      <RouterLink to="/" class="hover:underline">Home</RouterLink>
+      <RouterLink to="/" class="hover:underline pointer-coarse:px-1 pointer-coarse:py-3">Home</RouterLink>
     </nav>
   </main>
 </template>

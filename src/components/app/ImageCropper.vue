@@ -68,19 +68,26 @@ const save = () => {
 </script>
 
 <template>
-  <div v-if="visible" class="fixed inset-0 z-9999 bg-black flex flex-col">
+  <div v-if="visible" class="fixed inset-0 z-9999 bg-black flex flex-col pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left)">
     <!-- Header -->
     <div
-      class="h-16 flex items-center justify-between px-6 bg-neutral-900 text-white"
+      class="h-16 shrink-0 flex items-center justify-between px-6 max-sm:px-3 bg-neutral-900 text-white"
     >
-      <button @click="$emit('close')">✕</button>
+      <button
+        type="button"
+        aria-label="Cancel"
+        class="touch-target"
+        @click="$emit('close')"
+      >
+        ✕
+      </button>
 
       <span class="font-medium"> Drag the image to adjust </span>
 
       <button
         :disabled="!isReady"
         @click="save"
-        class="text-green-400 disabled:opacity-40"
+        class="touch-target text-green-400 disabled:opacity-40"
       >
         Upload
       </button>
@@ -88,7 +95,7 @@ const save = () => {
 
     <!-- Cropper -->
 
-    <div class="flex-1 relative bg-black">
+    <div class="flex-1 min-h-0 relative bg-black">
       <Cropper
         ref="cropper"
         class="h-full w-full"

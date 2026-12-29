@@ -124,7 +124,7 @@ const handleRegister = async (values: BodyRegister) => {
 
 <template>
   <div class="w-full h-full overflow-y-auto">
-    <div class="w-full grow flex items-center justify-center py-12">
+    <div class="w-full grow flex items-center justify-center px-4 py-6 sm:py-12">
       <Card
         :pt="{
           root: {
@@ -134,7 +134,7 @@ const handleRegister = async (values: BodyRegister) => {
         }"
       >
         <template #content>
-          <div class="w-full h-full pt-8 px-8">
+          <div class="w-full h-full pt-4 sm:pt-8 sm:px-8">
             <div class="w-full flex flex-col gap-2 justify-center items-center">
               <h1 class="text-2xl font-bold text-black">Create an Account</h1>
               <span class="text-sm font-normal text-black"
@@ -290,7 +290,7 @@ const handleRegister = async (values: BodyRegister) => {
           </div>
         </template>
         <template #footer>
-          <div class="flex flex-col gap-2 w-full px-8 pb-8">
+          <div class="flex flex-col gap-2 w-full pb-4 sm:px-8 sm:pb-8">
             <Divider
               align="center"
               type="solid"

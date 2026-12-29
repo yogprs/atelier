@@ -73,7 +73,7 @@ const setType = (type: "direct" | "groupMember" | "group") => {
     >
       <div
         v-if="visible"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-black"
+        class="fixed inset-x-0 top-0 z-50 flex h-(--visible-height) items-center justify-center bg-black/50 p-4 text-black"
         @click.self="onBackdropClick"
       >
         <div
@@ -84,13 +84,13 @@ const setType = (type: "direct" | "groupMember" | "group") => {
           <!-- Header -->
           <div
             v-if="$slots.header || title"
-            class="flex items-center justify-between px-8 pt-4"
+            class="flex items-center justify-between px-4 pt-4 sm:px-8"
           >
             <slot name="header">
               <div class="flex gap-2 items-center">
                 <div v-if="viewType === 'group' || viewType === 'groupMember'">
                   <button
-                    class="p-2 hover:bg-neutral-border/50 rounded-full cursor-pointer"
+                    class="touch-target flex p-2 hover:bg-neutral-border/50 rounded-full cursor-pointer"
                     @click="backAction"
                   >
                     <span>
@@ -105,7 +105,7 @@ const setType = (type: "direct" | "groupMember" | "group") => {
             </slot>
 
             <button
-              class="p-2 hover:bg-neutral-border/50 rounded-full cursor-pointer"
+              class="touch-target flex p-2 hover:bg-neutral-border/50 rounded-full cursor-pointer"
               @click="close"
             >
               <span>
