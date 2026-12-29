@@ -53,7 +53,7 @@ const hiddenCount = computed(
   <div class="py-2 flex flex-col gap-1">
     <div
       v-if="images.length > 0"
-      :class="`${images.length > 1 ? 'grid grid-cols-2' : 'grid grid-cols-1'} gap-1 rounded-xl overflow-hidden relative`"
+      :class="`${images.length > 1 ? 'grid grid-cols-2' : 'grid grid-cols-1'} w-fit gap-1 rounded-xl overflow-hidden relative`"
     >
       <div
         v-for="image in visibleImages"
@@ -102,7 +102,7 @@ const hiddenCount = computed(
       :href="document.url"
       target="_blank"
       rel="noopener noreferrer"
-      :class="`flex items-center gap-2 text-xs hover:underline ${own ? 'text-white' : 'text-primary-base'}`"
+      :class="`flex items-center gap-2 text-xs pointer-coarse:min-h-11 pointer-coarse:text-sm hover:underline ${own ? 'text-white' : 'text-primary-base'}`"
     >
       <Icon icon="mdi:file-outline" class="size-5 shrink-0" />
       <span class="truncate">{{ document.name }}</span>

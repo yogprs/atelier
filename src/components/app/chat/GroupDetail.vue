@@ -457,7 +457,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="flex flex-col h-full bg-neutral-bg w-full max-w-md border-l border-neutral-border/50 overflow-hidden overflow-y-auto relative"
+    class="flex flex-col h-full bg-neutral-bg w-full max-w-md max-lg:max-w-none border-l border-neutral-border/50 overflow-hidden overflow-y-auto relative"
   >
     <!-- Header -->
     <div
@@ -465,7 +465,7 @@ onUnmounted(() => {
     >
       <button
         @click="emit('close')"
-        class="p-2 -ml-2 hover:bg-neutral-border/50 rounded-full cursor-pointer transition-colors flex items-center justify-center"
+        class="touch-target p-2 -ml-2 hover:bg-neutral-border/50 rounded-full cursor-pointer transition-colors flex items-center justify-center"
       >
         <Icon icon="carbon:close" class="text-xl" />
       </button>
@@ -486,11 +486,11 @@ onUnmounted(() => {
         />
         <div
           v-if="isSessionAdmin"
-          class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center transition-all"
+          class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center transition-all pointer-coarse:top-auto pointer-coarse:flex pointer-coarse:py-2"
         >
           <div class="flex flex-col items-center text-white">
-            <Icon icon="carbon:camera" class="text-xl mb-1" />
-            <span class="text-xs uppercase">Change</span>
+            <Icon icon="carbon:camera" class="text-xl mb-1 pointer-coarse:mb-0" />
+            <span class="text-xs uppercase pointer-coarse:hidden">Change</span>
           </div>
         </div>
         <!-- Hidden Input -->
@@ -503,7 +503,7 @@ onUnmounted(() => {
         />
       </div>
       <div class="w-full flex flex-row justify-between">
-        <div class="justify-center w-full">
+        <div class="justify-center w-full min-w-0">
           <div v-if="showEditName" class="w-full mb-2">
             <InputText
               v-model="nameModel"
@@ -522,7 +522,7 @@ onUnmounted(() => {
           </div>
           <h1
             v-else
-            class="text-2xl font-normal mb-1 text-center"
+            class="text-2xl font-normal mb-1 text-center wrap-anywhere"
             :class="{ 'ml-10': isSessionAdmin }"
           >
             {{ roomStore.roomDetail?.name }}
@@ -544,7 +544,7 @@ onUnmounted(() => {
               },
             }"
             unstyled
-            class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+            class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
           >
             <template #icon>
               <Icon icon="material-symbols:check" class="size-5" />
@@ -565,7 +565,7 @@ onUnmounted(() => {
               },
             }"
             unstyled
-            class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+            class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
           >
             <template #icon>
               <Icon icon="material-symbols:edit-outline" class="size-5" />
@@ -621,7 +621,7 @@ onUnmounted(() => {
         </div>
         <p
           v-else
-          class="text-sm mb-1 truncate cursor-default"
+          class="min-w-0 text-sm mb-1 cursor-default whitespace-pre-line wrap-anywhere"
         >
           {{
             roomStore.roomDetail?.description ||
@@ -645,7 +645,7 @@ onUnmounted(() => {
               },
             }"
             unstyled
-            class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+            class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
           >
             <template #icon>
               <Icon icon="material-symbols:check" class="size-5" />
@@ -666,7 +666,7 @@ onUnmounted(() => {
               },
             }"
             unstyled
-            class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+            class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
           >
             <template #icon>
               <Icon icon="material-symbols:edit-outline" class="size-5" />
@@ -739,7 +739,7 @@ onUnmounted(() => {
         <Button
           @click="setShowSearchMember"
           unstyled
-          class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+          class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
         >
           <template #icon>
             <Icon icon="carbon:search" class="text-xl cursor-pointer" />
@@ -812,7 +812,7 @@ onUnmounted(() => {
             <span
               v-if="getMemberActions(member).length"
               @click.stop="toggleContextMember($event, member)"
-              class="hidden group-hover:block pointer-coarse:block transition-all"
+              class="touch-area relative hidden group-hover:block pointer-coarse:block transition-all"
             >
               <Icon
                 icon="material-symbols:keyboard-arrow-down-rounded"
@@ -859,7 +859,7 @@ onUnmounted(() => {
       </button>
     </div>
     <!-- Creator -->
-    <div class="px-6 mb-8">
+    <div class="px-6 mb-8 wrap-anywhere">
       <p v-if="creatorGroup?.id" class="text-sm font-normal mt-1">
         Created by
         {{
@@ -915,7 +915,7 @@ onUnmounted(() => {
             item.action();
             visibleMenu = false;
           "
-          class="w-full px-4 py-2 flex items-center gap-3 hover:bg-neutral-100 text-left cursor-pointer"
+          class="w-full px-4 py-2 pointer-coarse:py-2.5 flex items-center gap-3 hover:bg-neutral-100 text-left cursor-pointer"
         >
           <Icon :icon="item.icon" class="text-lg" />
 

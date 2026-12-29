@@ -63,6 +63,11 @@ const toggleProfileMenu = (event: Event) => {
   op.value.toggle(event);
 };
 
+const openEditProfile = () => {
+  op.value.hide();
+  showEditProfile.value = true;
+};
+
 const openBlocked = () => {
   op.value.hide();
   router.push({ name: "blockedView" });
@@ -133,9 +138,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <nav class="w-full max-w-20 h-full text-black bg-neutral-white shadow-xl">
-    <div class="flex flex-col justify-between h-full items-center">
-      <div class="flex flex-col gap-2 p-4">
+  <nav
+    class="w-full max-w-20 h-full shrink-0 text-black bg-neutral-white shadow-xl max-sm:h-auto max-sm:max-w-none max-sm:border-t max-sm:border-neutral-border max-sm:pb-(--safe-bottom)"
+  >
+    <div
+      class="flex flex-col justify-between h-full items-center max-sm:flex-row max-sm:justify-around"
+    >
+      <div class="flex flex-col gap-2 p-4 max-sm:contents">
         <div :key="index" v-for="(menu, index) in menus">
           <Button
             unstyled
@@ -209,10 +218,10 @@ onMounted(() => {
             class="flex max-h-[calc(100dvh-7rem)] w-64 flex-col gap-1 overflow-y-auto p-2"
           >
             <div class="px-2 py-3 mb-1">
-              <p class="text-sm font-semibold text-neutral-800">
+              <p class="text-sm font-semibold text-neutral-800 wrap-anywhere">
                 {{ profile?.username || "User" }}
               </p>
-              <p class="text-xs text-neutral-500">
+              <p class="text-xs text-neutral-500 wrap-anywhere">
                 {{ profile?.email || "user@example.com" }}
               </p>
             </div>
@@ -220,8 +229,8 @@ onMounted(() => {
             <div class="flex flex-col gap-1">
               <Button
                 unstyled
-                @click="showEditProfile = true"
-                class="flex items-center gap-3 p-2 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
+                @click="openEditProfile"
+                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
               >
                 <Icon
                   icon="lucide:user-pen"
@@ -235,7 +244,7 @@ onMounted(() => {
               <Button
                 unstyled
                 @click="openBlocked"
-                class="flex items-center gap-3 p-2 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
+                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
               >
                 <Icon
                   icon="lucide:ban"
@@ -248,7 +257,7 @@ onMounted(() => {
               </Button>
               <Button
                 unstyled
-                class="flex items-center gap-3 p-2 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
+                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
               >
                 <Icon
                   icon="lucide:credit-card"
@@ -261,7 +270,7 @@ onMounted(() => {
               </Button>
 
               <div
-                class="flex items-center justify-between p-2 rounded-lg hover:bg-[#F0F2FF] transition-colors w-full text-left group"
+                class="flex items-center justify-between p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] transition-colors w-full text-left group"
               >
                 <div class="flex items-center gap-3">
                   <Icon
@@ -281,7 +290,7 @@ onMounted(() => {
 
               <Button
                 unstyled
-                class="flex items-center justify-between p-2 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
+                class="flex items-center justify-between p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
               >
                 <div class="flex items-center gap-3">
                   <Icon
@@ -300,7 +309,7 @@ onMounted(() => {
 
               <Button
                 unstyled
-                class="flex items-center gap-3 p-2 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
+                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
               >
                 <Icon
                   icon="lucide:history"
@@ -319,7 +328,7 @@ onMounted(() => {
               <Button
                 unstyled
                 @click="handleLogout"
-                class="flex items-center gap-3 p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors w-full text-left cursor-pointer group"
+                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-red-50 text-red-500 transition-colors w-full text-left cursor-pointer group"
               >
                 <Icon icon="lucide:log-out" class="size-4" />
                 <span class="text-sm font-medium">Logout</span>
@@ -327,7 +336,7 @@ onMounted(() => {
               <Button
                 unstyled
                 @click="confirmLogoutEverywhere"
-                class="flex items-center gap-3 p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors w-full text-left cursor-pointer group"
+                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-red-50 text-red-500 transition-colors w-full text-left cursor-pointer group"
               >
                 <Icon icon="lucide:monitor-smartphone" class="size-4" />
                 <span class="text-sm font-medium">Log out of all devices</span>

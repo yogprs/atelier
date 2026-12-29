@@ -143,7 +143,7 @@ const goBack = () => {
       <button
         type="button"
         aria-label="Back"
-        class="flex cursor-pointer items-center justify-center rounded-full p-2 transition-colors hover:bg-neutral-border/50"
+        class="touch-target flex cursor-pointer items-center justify-center rounded-full p-2 transition-colors hover:bg-neutral-border/50"
         @click="goBack"
       >
         <Icon icon="material-symbols:arrow-left-alt" class="size-6" />
@@ -187,7 +187,7 @@ const goBack = () => {
                   name: 'reportCaseView',
                   params: { type: 'user', id: detail.group.owner.id },
                 }"
-                class="text-primary-base underline"
+                class="text-primary-base underline wrap-anywhere pointer-coarse:inline-block pointer-coarse:py-3"
                 >owned by {{ detail.group.owner.username }}</RouterLink
               >
               <template v-else>nobody owns it</template>

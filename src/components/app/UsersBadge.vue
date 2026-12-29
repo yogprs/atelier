@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSearchHint } from "@/composables/useSearchHint";
 import type { SelectedMember } from "@/stores/room";
 import { Icon } from "@iconify/vue";
 import { Form } from "@primevue/forms";
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   (e: "submit"): void;
 }>();
 
+const searchHint = useSearchHint();
 const search = defineModel<string>("search");
 const scrollMembers = ref<any>(null);
 
@@ -73,22 +75,22 @@ watch(
         v-if="users && users?.length > 0"
         :key="user.id"
         v-for="user in users"
-        class="flex items-center gap-3"
+        class="flex max-w-full items-center gap-3"
       >
         <div
-          class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
+          class="size-10 shrink-0 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
         >
           <!-- <Icon icon="ion:people" class="size-6" /> -->
           <AvatarImage :src="user?.avatar" :alt="`avatar-${user?.username}`" />
         </div>
-        <div class="flex items-center">
-          <div class="overflow-hidden max-w-80">
+        <div class="flex min-w-0 items-center">
+          <div class="max-w-80 truncate">
             <span class="text-sm font-medium">{{ user?.username }}</span>
           </div>
           <Button
             @click="removeUser(user?.id)"
             unstyled
-            class="flex gap-4 p-2 my-1 items-center rounded-xl cursor-pointer"
+            class="touch-target flex shrink-0 gap-4 p-2 my-1 items-center rounded-xl cursor-pointer"
           >
             <template #icon>
               <span>
@@ -103,7 +105,7 @@ watch(
           v-model="search"
           name="user"
           type="text"
-          placeholder="Search a contact, or a full username or email"
+          :placeholder="searchHint"
           aria-label="Search people"
           autocomplete="off"
           maxlength="100"

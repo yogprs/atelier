@@ -150,6 +150,7 @@ const save = async (): Promise<void> => {
     :pt="{
       root: 'bg-white! rounded-2xl! shadow-2xl! border border-neutral-100! text-black! max-w-[calc(100vw-2rem)]',
       title: 'wrap-anywhere',
+      header: 'gap-2',
     }"
   >
     <form id="decision" class="flex flex-col gap-5" @submit.prevent="save">
@@ -191,7 +192,7 @@ const save = async (): Promise<void> => {
         <label
           v-for="count in SUSPENSION_DAYS"
           :key="count"
-          class="flex cursor-pointer items-center gap-2 text-sm"
+          class="flex cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11"
         >
           <input
             v-model="days"

@@ -46,7 +46,7 @@ watch(
       <button
         type="button"
         aria-label="Back to chats"
-        class="md:hidden shrink-0 p-2 rounded-full cursor-pointer transition-colors hover:bg-neutral-border/50"
+        class="touch-target flex md:hidden shrink-0 p-2 rounded-full cursor-pointer transition-colors hover:bg-neutral-border/50"
         @click="emit('back')"
       >
         <Icon icon="material-symbols:arrow-left-alt" class="size-6" />
@@ -125,7 +125,7 @@ watch(
             },
           }"
           unstyled
-          class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+          class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
         >
           <template #icon>
             <Icon
@@ -147,7 +147,7 @@ watch(
             },
           }"
           unstyled
-          class="flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
+          class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
         >
           <template #icon>
             <Icon

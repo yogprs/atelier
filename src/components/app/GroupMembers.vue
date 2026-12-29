@@ -33,7 +33,7 @@ const continueAction = () => {
 </script>
 
 <template>
-  <div class="px-6 py-5">
+  <div class="px-2 py-5 sm:px-6">
     <div class="px-2 pb-2">
       <UsersBadge
         v-model:search="search"
@@ -60,7 +60,7 @@ const continueAction = () => {
       <Button
         @click="continueAction"
         unstyled
-        class="flex gap-4 p-2 my-1 items-center rounded-xl cursor-pointer"
+        class="flex gap-4 p-2 my-1 pointer-coarse:min-h-11 items-center rounded-xl cursor-pointer"
       >
         <template #default>
           <div class="flex gap-2">

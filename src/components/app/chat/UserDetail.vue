@@ -18,7 +18,7 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="flex flex-col h-full bg-neutral-bg w-full max-w-md border-l border-neutral-border/50 overflow-hidden overflow-y-auto relative"
+    class="flex flex-col h-full bg-neutral-bg w-full max-w-md max-lg:max-w-none border-l border-neutral-border/50 overflow-hidden overflow-y-auto relative"
   >
     <!-- Header -->
     <div
@@ -26,7 +26,7 @@ const emit = defineEmits<{
     >
       <button
         @click="emit('close')"
-        class="p-2 -ml-2 hover:bg-neutral-border/50 rounded-full transition-colors flex items-center justify-center cursor-pointer"
+        class="touch-target p-2 -ml-2 hover:bg-neutral-border/50 rounded-full transition-colors flex items-center justify-center cursor-pointer"
       >
         <Icon icon="carbon:close" class="text-xl" />
       </button>
@@ -40,32 +40,32 @@ const emit = defineEmits<{
       >
         <AvatarImage :src="person.avatar" alt="Avatar" />
       </div>
-      <h1 class="text-2xl font-normal mb-1 text-center">
+      <h1 class="max-w-full text-2xl font-normal mb-1 text-center wrap-anywhere">
         {{ person.username }}
       </h1>
 
       <!-- Action Buttons -->
-      <div class="flex items-center justify-center gap-4 mt-6 w-full">
+      <div class="flex items-center justify-center gap-2 sm:gap-4 mt-6 w-full">
         <button
-          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 w-20 py-2 rounded-xl transition-colors"
+          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 max-w-20 min-w-0 flex-1 py-2 rounded-xl transition-colors"
         >
           <Icon icon="carbon:chat" class="text-2xl mb-1" />
           <span class="text-sm">Message</span>
         </button>
         <button
-          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 w-20 py-2 rounded-xl transition-colors"
+          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 max-w-20 min-w-0 flex-1 py-2 rounded-xl transition-colors"
         >
           <Icon icon="carbon:phone" class="text-2xl mb-1" />
           <span class="text-sm">Audio</span>
         </button>
         <button
-          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 w-20 py-2 rounded-xl transition-colors"
+          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 max-w-20 min-w-0 flex-1 py-2 rounded-xl transition-colors"
         >
           <Icon icon="carbon:video" class="text-2xl mb-1" />
           <span class="text-sm">Video</span>
         </button>
         <button
-          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 w-20 py-2 rounded-xl transition-colors"
+          class="flex flex-col items-center justify-center gap-1 hover:bg-neutral-border/50 max-w-20 min-w-0 flex-1 py-2 rounded-xl transition-colors"
         >
           <Icon icon="carbon:search" class="text-2xl mb-1" />
           <span class="text-sm">Search</span>

@@ -107,7 +107,7 @@ watch(
     >
       <div
         v-if="visible"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 text-black"
+        class="fixed inset-x-0 top-0 z-50 flex h-(--visible-height) items-center justify-center bg-black/50 p-4 text-black"
         @click.self="onBackdropClick"
       >
         <div
@@ -116,9 +116,9 @@ watch(
           aria-modal="true"
         >
           <!-- Header -->
-          <div class="flex items-center px-8 pt-4">
+          <div class="flex items-center px-4 pt-4 sm:px-8">
             <button
-              class="p-2 hover:bg-neutral-border/50 rounded-full cursor-pointer"
+              class="touch-target flex p-2 hover:bg-neutral-border/50 rounded-full cursor-pointer"
               @click="close"
             >
               <span>
@@ -132,7 +132,7 @@ watch(
           </div>
 
           <div class="pt-5">
-            <Form class="h-12.5 px-8">
+            <Form class="h-12.5 px-4 sm:px-8">
               <InputGroup
                 class="bg-neutral-inputBg! border border-neutral-300 text-neutral-400! rounded-xl h-12 overflow-hidden px-2 items-center shadow"
               >
@@ -182,7 +182,7 @@ watch(
               <div
                 v-for="(members, letter) in groupedUsers"
                 :key="letter"
-                class="px-8"
+                class="sm:px-8"
               >
                 <div class="px-4 py-2 text-sm font-semibold text-neutral-500">
                   {{ letter }}
@@ -197,7 +197,7 @@ watch(
                   >
                     <div class="relative flex items-center gap-3 px-4 py-3">
                       <div
-                        class="size-10 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
+                        class="size-10 shrink-0 rounded-full bg-primary-lighter text-white flex items-center justify-center overflow-hidden"
                       >
                         <!-- <Icon icon="ion:people" class="size-6" /> -->
                         <AvatarImage
@@ -207,7 +207,7 @@ watch(
                       </div>
 
                       <div class="flex flex-col items-start min-w-0">
-                        <p class="text-sm font-medium truncate">
+                        <p class="max-w-full text-sm font-medium truncate">
                           {{ member.username }}
                         </p>
                         <p v-if="member.is_blocked" class="text-xs text-red-500">
@@ -224,7 +224,7 @@ watch(
                         </span>
                         <span
                           v-if="props.hasMenu?.(member)"
-                          class="hidden group-hover:block pointer-coarse:block"
+                          class="touch-area relative hidden group-hover:block pointer-coarse:block"
                           @click.stop="emit('menu', $event, member)"
                         >
                           <Icon

@@ -703,7 +703,7 @@ onUnmounted(() => {
     </div>
     <div
       ref="scrollMessage"
-      class="flex-1 w-full min-h-0 overflow-y-auto scroll-message pb-2"
+      class="flex-1 w-full min-h-0 overflow-y-auto overscroll-y-contain scroll-message pb-2"
     >
       <div :key="message?.id" v-for="(message, index) in visibleMessages">
         <!-- Date Separator -->
@@ -733,7 +733,7 @@ onUnmounted(() => {
           v-if="message?.message_type === 'system'"
           class="w-full flex items-center justify-center my-2"
         >
-          <p class="text-xs font-medium">
+          <p class="px-4 text-center text-xs font-medium wrap-anywhere">
             {{ message?.content }}
           </p>
         </div>
@@ -766,7 +766,7 @@ onUnmounted(() => {
                   v-if="canReport(message)"
                   type="button"
                   aria-label="Message options"
-                  class="-mr-1 shrink-0 cursor-pointer rounded-full text-neutral-textMuted opacity-0 transition-opacity group-hover:opacity-100 hover:text-black focus-visible:opacity-100 pointer-coarse:opacity-100"
+                  class="touch-area relative -mr-1 shrink-0 cursor-pointer rounded-full text-neutral-textMuted opacity-0 transition-opacity group-hover:opacity-100 hover:text-black focus-visible:opacity-100 pointer-coarse:opacity-100"
                   @click.stop="openMessageMenu($event, message)"
                 >
                   <Icon
@@ -785,7 +785,7 @@ onUnmounted(() => {
               <!-- Content Message -->
               <p
                 v-if="message?.content"
-                :class="`text-xs ${message?.sender_id === auth?.user?.user_id ? 'text-white pt-2' : 'text-primary-base'}`"
+                :class="`text-xs pointer-coarse:text-sm ${message?.sender_id === auth?.user?.user_id ? 'text-white pt-2' : 'text-primary-base'}`"
               >
                 {{ message?.content }}
               </p>
@@ -804,20 +804,20 @@ onUnmounted(() => {
             </div>
             <div
               v-if="message?.status === 'failed'"
-              class="mt-1 flex flex-wrap justify-end gap-x-3 text-xs font-medium text-error"
+              class="mt-1 flex flex-wrap items-center justify-end gap-x-3 text-xs font-medium text-error"
             >
               <span v-if="message.error">{{ message.error }}</span>
               <button
                 v-if="!message.refused"
                 type="button"
-                class="cursor-pointer hover:underline"
+                class="cursor-pointer hover:underline pointer-coarse:min-h-11 pointer-coarse:px-1"
                 @click="outbox.retry(message.id)"
               >
                 Not sent. Try again
               </button>
               <button
                 type="button"
-                class="cursor-pointer hover:underline"
+                class="cursor-pointer hover:underline pointer-coarse:min-h-11 pointer-coarse:px-1"
                 @click="outbox.discard(message.id)"
               >
                 Remove
@@ -828,7 +828,7 @@ onUnmounted(() => {
       </div>
     </div>
     <!-- Sticky bottom: pending preview + input bar -->
-    <div class="w-full bg-neutral-white shrink-0">
+    <div class="relative w-full bg-neutral-white shrink-0">
       <!-- Button to latest -->
       <Transition
         enter-active-class="transition duration-200"
@@ -840,7 +840,13 @@ onUnmounted(() => {
           v-if="showScrollToBottom"
           @click="scrollToDown()"
           rounded
+          aria-label="Newest messages"
           class="absolute! bottom-20 right-4 shadow-xl z-50 bg-primary! text-primary-contrast! border! border-neutral-300!"
+          :class="
+            pendingImages.length + pendingFiles.length > 0
+              ? 'bottom-full! mb-5.5'
+              : 'mb-(--safe-bottom)'
+          "
         >
           <template #icon>
             <Icon icon="material-symbols:keyboard-arrow-down" class="text-xl" />
@@ -850,7 +856,10 @@ onUnmounted(() => {
       <!-- Shown in place of the input area, when nothing can be sent. -->
       <slot name="composer" />
       <!-- Input area -->
-      <div v-if="!$slots.composer" class="w-full bg-transparent pb-2">
+      <div
+        v-if="!$slots.composer"
+        class="w-full bg-transparent pb-[calc(0.5rem+var(--safe-bottom))]"
+      >
         <!-- Pending Attachments Preview (WhatsApp style) -->
         <Transition
           enter-active-class="transition-all duration-300 ease-out"
@@ -860,11 +869,11 @@ onUnmounted(() => {
         >
           <div
             v-if="pendingImages.length > 0 || pendingFiles.length > 0"
-            class="mx-2 mb-2 rounded-2xl border border-neutral-200 bg-white shadow-md overflow-hidden"
+            class="mx-2 mb-2 flex max-h-[calc(var(--visible-height)*0.45)] flex-col rounded-2xl border border-neutral-200 bg-white shadow-md overflow-hidden"
           >
             <!-- Header bar -->
             <div
-              class="flex items-center justify-between px-3 py-2 bg-neutral-50 border-b border-neutral-200"
+              class="flex shrink-0 items-center justify-between px-3 py-2 pointer-coarse:py-0 bg-neutral-50 border-b border-neutral-200"
             >
               <span
                 class="text-xs font-semibold text-neutral-500 uppercase tracking-wide"
@@ -873,86 +882,88 @@ onUnmounted(() => {
               </span>
               <button
                 @click="clearAllPending"
-                class="text-xs text-red-400 hover:text-red-600 font-medium transition-colors cursor-pointer"
+                class="text-xs text-red-400 hover:text-red-600 font-medium transition-colors cursor-pointer pointer-coarse:min-h-11 pointer-coarse:px-2 pointer-coarse:-mr-2"
               >
                 Delete All
               </button>
             </div>
 
-            <!-- Image Previews -->
-            <div
-              v-if="pendingImages.length > 0"
-              class="flex gap-2 p-3 flex-wrap"
-            >
+            <div class="min-h-0 overflow-y-auto">
+              <!-- Image Previews -->
               <div
-                v-for="(preview, i) in pendingImagePreviews"
-                :key="i"
-                class="relative group shrink-0"
+                v-if="pendingImages.length > 0"
+                class="flex gap-2 p-3 flex-wrap"
               >
                 <div
-                  class="w-16 h-16 rounded-xl overflow-hidden border border-neutral-200 shadow-sm"
+                  v-for="(preview, i) in pendingImagePreviews"
+                  :key="i"
+                  class="relative group shrink-0"
                 >
-                  <img
-                    :src="preview"
-                    :alt="pendingImages[i]?.name"
-                    class="w-full h-full object-cover"
-                  />
+                  <div
+                    class="w-16 h-16 rounded-xl overflow-hidden border border-neutral-200 shadow-sm"
+                  >
+                    <img
+                      :src="preview"
+                      :alt="pendingImages[i]?.name"
+                      class="w-full h-full object-cover"
+                    />
+                  </div>
+                  <!-- Remove button -->
+                  <button
+                    @click="removePendingImage(i)"
+                    class="touch-area absolute -top-1.5 -right-1.5 w-5 h-5 pointer-coarse:size-6 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 cursor-pointer z-10"
+                  >
+                    <Icon icon="material-symbols:close" class="size-3" />
+                  </button>
+                  <!-- File name -->
+                  <p
+                    class="mt-1 text-[9px] text-neutral-400 truncate w-16 text-center"
+                  >
+                    {{ pendingImages[i]?.name }}
+                  </p>
                 </div>
-                <!-- Remove button -->
-                <button
-                  @click="removePendingImage(i)"
-                  class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 cursor-pointer z-10"
-                >
-                  <Icon icon="material-symbols:close" class="size-3" />
-                </button>
-                <!-- File name -->
-                <p
-                  class="mt-1 text-[9px] text-neutral-400 truncate w-16 text-center"
-                >
-                  {{ pendingImages[i]?.name }}
-                </p>
               </div>
-            </div>
 
-            <!-- Document Previews -->
-            <div
-              v-if="pendingFiles.length > 0"
-              class="flex flex-col gap-1 px-3 pb-3"
-              :class="{
-                'pt-0': pendingImages.length > 0,
-                'pt-3': pendingImages.length === 0,
-              }"
-            >
+              <!-- Document Previews -->
               <div
-                v-for="(file, i) in pendingFiles"
-                :key="i"
-                class="flex items-center gap-3 px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 group relative"
+                v-if="pendingFiles.length > 0"
+                class="flex flex-col gap-1 px-3 pb-3"
+                :class="{
+                  'pt-0': pendingImages.length > 0,
+                  'pt-3': pendingImages.length === 0,
+                }"
               >
-                <!-- File icon -->
                 <div
-                  class="w-9 h-9 rounded-lg bg-primary-lighter/20 flex items-center justify-center shrink-0"
+                  v-for="(file, i) in pendingFiles"
+                  :key="i"
+                  class="flex items-center gap-3 px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 group relative"
                 >
-                  <Icon
-                    icon="material-symbols:picture-as-pdf"
-                    class="size-5 text-primary-base"
-                  />
+                  <!-- File icon -->
+                  <div
+                    class="w-9 h-9 rounded-lg bg-primary-lighter/20 flex items-center justify-center shrink-0"
+                  >
+                    <Icon
+                      icon="material-symbols:picture-as-pdf"
+                      class="size-5 text-primary-base"
+                    />
+                  </div>
+                  <!-- File info -->
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-medium text-neutral-700 truncate">
+                      {{ file.name }}
+                    </p>
+                    <p class="text-[10px] text-neutral-400">
+                      {{ (file.size / 1024).toFixed(1) }} KB
+                    </p>
+                  </div>
+                  <!-- Remove -->
+                  <button
+                    @click="removePendingFile(i)"
+                    class="touch-area relative opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 text-red-500 flex items-center justify-center transition-all cursor-pointer shrink-0"
+                  >
+                    <Icon icon="material-symbols:close" class="size-3.5" />
+                  </button>
                 </div>
-                <!-- File info -->
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-medium text-neutral-700 truncate">
-                    {{ file.name }}
-                  </p>
-                  <p class="text-[10px] text-neutral-400">
-                    {{ (file.size / 1024).toFixed(1) }} KB
-                  </p>
-                </div>
-                <!-- Remove -->
-                <button
-                  @click="removePendingFile(i)"
-                  class="opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 text-red-500 flex items-center justify-center transition-all cursor-pointer shrink-0"
-                >
-                  <Icon icon="material-symbols:close" class="size-3.5" />
-                </button>
               </div>
             </div>
           </div>
@@ -981,7 +992,7 @@ onUnmounted(() => {
                 },
               }"
               unstyled
-              class="flex gap-4 p-2 my-1 items-center rounded-full cursor-pointer transition-all duration-500 hover:bg-[#F0F2FF]"
+              class="touch-target pointer-coarse:my-0 flex gap-4 p-2 my-1 items-center rounded-full cursor-pointer transition-all duration-500 hover:bg-[#F0F2FF]"
             >
               <template #icon>
                 <span class="relative">
@@ -1010,7 +1021,7 @@ onUnmounted(() => {
                 },
               }"
               unstyled
-              class="flex gap-4 p-2 my-1 items-center rounded-full cursor-pointer transition-all duration-500 hover:bg-[#F0F2FF]"
+              class="touch-target pointer-coarse:my-0 flex gap-4 p-2 my-1 items-center rounded-full cursor-pointer transition-all duration-500 hover:bg-[#F0F2FF]"
             >
               <template #icon>
                 <span>
@@ -1025,6 +1036,7 @@ onUnmounted(() => {
               v-model="messageModel"
               name="message"
               placeholder="Type a message"
+              enterkeyhint="send"
               class="flex-1 bg-transparent border-0 shadow-none text-black/70! placeholder:text-black/50!"
               :pt="{
                 root: {
@@ -1034,8 +1046,10 @@ onUnmounted(() => {
               }"
             />
 
+            <!-- Without taking the focus, or the keyboard closes after every message. -->
             <Button
               type="submit"
+              @mousedown.prevent
               v-tooltip.top="{
                 value: 'Send',
                 pt: {
@@ -1048,7 +1062,7 @@ onUnmounted(() => {
                 },
               }"
               unstyled
-              class="flex gap-4 p-2 my-1 items-center rounded-full cursor-pointer transition-all duration-500 bg-primary-lighter hover:bg-primary-lighter/80"
+              class="touch-target pointer-coarse:my-0 flex gap-4 p-2 my-1 items-center rounded-full cursor-pointer transition-all duration-500 bg-primary-lighter hover:bg-primary-lighter/80"
             >
               <template #icon>
                 <span>

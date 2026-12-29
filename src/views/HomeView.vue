@@ -208,7 +208,7 @@ onUnmounted(() => {
           >
             <a
               href="#top"
-              class="flex items-center gap-3"
+              class="flex items-center gap-3 pointer-coarse:min-h-11"
               @click.prevent="scrollTo('#top')"
             >
               <span
@@ -230,23 +230,23 @@ onUnmounted(() => {
                 v-for="link in navLinks"
                 :key="link.label"
                 :href="link.target"
-                class="text-[13px] font-medium uppercase tracking-[0.08em] text-on-surface-variant transition-colors hover:text-on-surface"
+                class="pointer-coarse:py-3 text-[13px] font-medium uppercase tracking-[0.08em] text-on-surface-variant transition-colors hover:text-on-surface"
                 @click.prevent="scrollTo(link.target)"
                 >{{ link.label }}</a
               >
             </nav>
 
-            <div class="flex items-center gap-5">
+            <div class="flex items-center gap-5 pointer-coarse:gap-3">
               <button
                 type="button"
-                class="text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+                class="pointer-coarse:min-h-11 pointer-coarse:px-2 text-sm font-medium text-on-surface-variant transition-colors hover:text-on-surface"
                 @click="navigateToLogin"
               >
                 Log in
               </button>
               <button
                 type="button"
-                class="rounded-full bg-linear-to-br from-vault to-vault-soft px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+                class="rounded-full bg-linear-to-br from-vault to-vault-soft px-5 py-2.5 pointer-coarse:min-h-11 text-sm font-semibold text-white transition hover:brightness-110"
                 @click="navigateToRegister"
               >
                 Sign up
@@ -566,7 +566,7 @@ onUnmounted(() => {
             <article
               v-for="plan in pricingPlans"
               :key="plan.name"
-              class="flex flex-col rounded-[1.75rem] p-8 transition-transform duration-300 hover:-translate-y-1"
+              class="flex flex-col rounded-[1.75rem] p-8 md:max-lg:p-6 transition-transform duration-300 hover:-translate-y-1"
               :class="
                 plan.popular
                   ? 'border-[1.5px] border-white/20 bg-linear-to-br from-vault to-vault-soft text-white shadow-[0_40px_80px_-40px_rgba(0,11,96,0.6)]'
@@ -600,7 +600,7 @@ onUnmounted(() => {
 
               <div class="mt-7 flex items-end gap-1">
                 <span
-                  class="font-display text-5xl font-extrabold tracking-[-0.04em]"
+                  class="font-display text-5xl md:max-lg:text-4xl font-extrabold tracking-[-0.04em]"
                   :class="plan.popular ? 'text-white' : 'text-on-surface'"
                   >{{ plan.price }}</span
                 >
@@ -731,7 +731,7 @@ onUnmounted(() => {
                   :key="social.label"
                   href="#"
                   :aria-label="social.label"
-                  class="grid h-10 w-10 place-items-center rounded-full bg-surface-lowest text-on-surface-variant transition-colors hover:text-vault"
+                  class="touch-target grid h-10 w-10 place-items-center rounded-full bg-surface-lowest text-on-surface-variant transition-colors hover:text-vault"
                 >
                   <Icon :icon="social.icon" class="text-base" />
                 </a>
@@ -744,11 +744,11 @@ onUnmounted(() => {
               >
                 {{ group.title }}
               </h4>
-              <ul class="mt-5 space-y-3">
+              <ul class="mt-5 space-y-3 pointer-coarse:mt-2 pointer-coarse:space-y-0">
                 <li v-for="link in group.links" :key="link.label">
                   <a
                     :href="link.target"
-                    class="text-sm text-on-surface-variant transition-colors hover:text-vault"
+                    class="text-sm text-on-surface-variant transition-colors hover:text-vault pointer-coarse:inline-block pointer-coarse:min-w-11 pointer-coarse:py-3"
                     @click.prevent="scrollTo(link.target)"
                     >{{ link.label }}</a
                   >

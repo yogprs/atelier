@@ -82,7 +82,7 @@ const people = (count: number) =>
           :key="tab.status"
           :to="{ name: 'reportsView', query: { status: tab.status } }"
           :aria-current="tab.status === status ? 'page' : undefined"
-          class="-mb-px border-b-2 px-4 py-2 text-sm font-medium"
+          class="-mb-px border-b-2 px-4 py-2 pointer-coarse:py-3 text-sm font-medium"
           :class="
             tab.status === status
               ? 'border-primary-base text-primary-base'
