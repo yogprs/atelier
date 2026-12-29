@@ -29,7 +29,8 @@ const { target } = useReport();
 
 /** Stays while the dialog closes, so its texts do not change on the way out. */
 const about = ref<ReportTarget | null>(null);
-let reportId = "";
+/** The server keeps one report per id, so a changed report needs a new one. */
+let lastTry = { id: "", content: "" };
 const reason = ref<ReportReason | null>(null);
 const note = ref("");
 const alsoBlock = ref(true);
@@ -79,7 +80,7 @@ const checkBlocked = async (asked: ReportTarget): Promise<void> => {
 watch(target, (asked) => {
   if (!asked) return;
   about.value = asked;
-  reportId = crypto.randomUUID();
+  lastTry = { id: "", content: "" };
   reason.value = null;
   note.value = "";
   alsoBlock.value = true;
@@ -119,16 +120,25 @@ const followUp = async (
   }
 };
 
+const idForTry = (why: ReportReason, words: string): string => {
+  const content = `${why}|${words}`;
+  if (content !== lastTry.content) {
+    lastTry = { id: crypto.randomUUID(), content };
+  }
+  return lastTry.id;
+};
+
 const send = async (): Promise<void> => {
   const reported = about.value;
   if (!reported || !reason.value || !isComplete.value || sending.value) return;
 
+  const words = note.value.trim();
   const report = {
     target_type: reported.type,
     target_id: reported.id,
     reason: reason.value,
-    note: note.value.trim(),
-    client_report_id: reportId,
+    note: words,
+    client_report_id: idForTry(reason.value, words),
   };
   const extra = {
     block: canBlock.value && alsoBlock.value,
