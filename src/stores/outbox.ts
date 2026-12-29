@@ -186,6 +186,7 @@ export const useOutboxStore = defineStore("outbox", {
           sent = await sendAttachments({
             roomId: item.room_id,
             content: item.content,
+            clientMessageId: item.client_message_id,
             files: item.files,
             batch: item.batch,
             setBatch: (batch) => {

@@ -25,6 +25,8 @@ const LINK_LIFETIME_MS = 9 * 60_000;
 export async function sendAttachments(options: {
   roomId: string;
   content: string;
+  /** Keeps the message single when its files are sent again in another batch. */
+  clientMessageId: string;
   files: File[];
   batch: UploadBatch | null;
   /** Called when the progress to continue from changes. */
@@ -32,7 +34,8 @@ export async function sendAttachments(options: {
   /** True once the message may no longer be sent, for example after a logout. */
   isCancelled: () => boolean;
 }): Promise<{ message: Message; rejected: string[] } | null> {
-  const { roomId, content, files, setBatch, isCancelled } = options;
+  const { roomId, content, clientMessageId, files, setBatch, isCancelled } =
+    options;
 
   let batch = options.batch;
   const isExpired =
@@ -51,7 +54,11 @@ export async function sendAttachments(options: {
       throw new ApiError("The file is too large.", 400);
     }
 
-    const result = await confirm(roomId, content, batch.id, uploaded);
+    const result = await confirm(
+      { roomId, content, clientMessageId },
+      batch.id,
+      uploaded,
+    );
     return {
       message: result.message,
       rejected: [
@@ -136,8 +143,7 @@ async function upload(
 }
 
 async function confirm(
-  roomId: string,
-  content: string,
+  message: { roomId: string; content: string; clientMessageId: string },
   batchId: string,
   files: UploadBatch["files"],
 ): Promise<ConfirmedUpload> {
@@ -145,9 +151,10 @@ async function confirm(
     .post<ApiResponse<ConfirmedUpload>>(
       "/message/upload/confirm",
       {
-        room_id: roomId,
+        room_id: message.roomId,
         batch_id: batchId,
-        content,
+        client_message_id: message.clientMessageId,
+        content: message.content,
         files: files.map(({ object_key, file_name }) => ({
           object_key,
           file_name,
