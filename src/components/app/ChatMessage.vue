@@ -47,6 +47,18 @@ const messages = ref<Message[]>([]);
 /** True once the newest page has been loaded. */
 const isLoaded = ref<boolean>(false);
 
+/** The most that the server gives at once. */
+const CHANGES_LIMIT = 100;
+/** Someone who missed more than this starts again at the newest page. */
+const MAX_MISSED_CHANGES = 500;
+
+// The server numbers every new and every edited message of a room, without gaps.
+/** Every change up to this one is here. Null until the newest page has been loaded. */
+let lastChange: number | null = null;
+/** The highest number that was heard of. */
+let newestChange = 0;
+let isCatchingUp = false;
+
 /** Stored messages, followed by the ones still being sent from this chat. */
 const visibleMessages = computed<Message[]>(() => {
   const storedIds = new Set(messages.value.map((m) => m.client_message_id));
@@ -372,14 +384,17 @@ const scrollToDown = async (behavior: ScrollBehavior = "smooth") => {
 };
 
 const loadOlderMessages = async () => {
-  if (!roomId.value || !nextCursor.value) return;
+  const cursor = nextCursor.value;
+  if (!roomId.value || !cursor) return;
 
   loadingMore.value = true;
 
   try {
     const response = await apiClient.get<ApiResponse<RoomMessage>>(
-      `/message/${roomId.value}?limit=${pageLimit.value}&next_cursor=${encodeURIComponent(nextCursor.value)}`,
+      `/message/${roomId.value}?limit=${pageLimit.value}&next_cursor=${encodeURIComponent(cursor)}`,
     );
+    // The chat started again at the newest page, and this does not connect to it.
+    if (cursor !== nextCursor.value) return;
 
     const olderMessages = response.data?.messages?.reverse() ?? [];
 
@@ -394,6 +409,10 @@ const loadOlderMessages = async () => {
     await nextTick();
 
     el.scrollTop += el.scrollHeight - previousHeight;
+
+    // An edit that came in meanwhile found no message here to change.
+    const change = response.data?.last_change ?? 0;
+    if (lastChange !== null && change < lastChange) catchUp(change);
   } catch (error) {
     console.error(error);
   } finally {
@@ -403,7 +422,11 @@ const loadOlderMessages = async () => {
 
 /** Add a stored message at its place in time, replacing an older copy. */
 const insertMessage = (message: Message) => {
-  const others = messages.value.filter((m) => m.id !== message.id);
+  const known = messages.value.find((m) => m.id === message.id);
+  // This copy is from before an edit that is already here.
+  if ((known?.change ?? 0) > (message.change ?? 0)) return;
+
+  const others = messages.value.filter((m) => m !== known);
   const time = Date.parse(message.timestamp);
   let index = others.length;
   while (index > 0 && Date.parse(others[index - 1].timestamp) > time) index--;
@@ -411,11 +434,14 @@ const insertMessage = (message: Message) => {
   messages.value = others;
 };
 
-/**
- * Load the newest page and merge it into the chat. Loaded history, the scroll
- * position, and messages that arrived in the meantime are kept.
- */
-const syncMessages = async () => {
+/** Close enough to the newest message to follow the ones that come. */
+const isNearBottom = () => {
+  const el = scrollMessage.value;
+  return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+};
+
+/** Load the newest page. It replaces everything that was here before. */
+const loadNewest = async () => {
   const room = roomId.value;
   if (!room) return;
 
@@ -427,31 +453,24 @@ const syncMessages = async () => {
     const latest = [...(response.data?.messages ?? [])].reverse();
     const latestIds = new Set(latest.map((m) => m.id));
     const newest = Date.parse(latest.at(-1)?.timestamp ?? "") || 0;
-    const current = messages.value;
-    const others = current.filter((m) => !latestIds.has(m.id));
-    const arrived = others.filter((m) => Date.parse(m.timestamp) > newest);
+    // Written while the page was on its way.
+    const arrived = messages.value.filter(
+      (m) => !latestIds.has(m.id) && Date.parse(m.timestamp) > newest,
+    );
 
-    let history: Message[] = [];
-    if (isLoaded.value && current.some((m) => latestIds.has(m.id))) {
-      history = others.filter((m) => !arrived.includes(m));
-    } else {
-      // The first load, or more than a page was missed. Older pages are loaded
-      // from here.
-      nextCursor.value = response.data?.next_cursor;
-      hasMore.value = response.data?.has_more ?? false;
-    }
-
-    const el = scrollMessage.value;
-    const wasAtBottom =
-      !el || el.scrollHeight - el.scrollTop - el.clientHeight < 100;
-
+    const wasNearBottom = isNearBottom();
     // Scrolling down from the top would load the older page as well.
     const behavior = isLoaded.value ? "smooth" : "instant";
 
-    messages.value = [...history, ...latest, ...arrived];
+    messages.value = [...latest, ...arrived];
+    nextCursor.value = response.data?.next_cursor;
+    hasMore.value = response.data?.has_more ?? false;
     isLoaded.value = true;
 
-    if (wasAtBottom) scrollToDown(behavior);
+    if (wasNearBottom) scrollToDown(behavior);
+
+    lastChange = response.data?.last_change ?? null;
+    hearOf(newestChange);
   } catch (error) {
     console.error(error);
   }
@@ -461,49 +480,90 @@ const syncMessages = async () => {
 const receiveMessage = (message: Message) => {
   const isKnown = messages.value.some((m) => m.id === message.id);
   // Measured before the message is shown, because photos are tall.
-  const el = scrollMessage.value;
-  // The chat was closed while this was loading.
-  if (!el) return;
-  const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+  const wasNearBottom = isNearBottom();
   insertMessage(message);
 
   if (isKnown) return;
-  if (distanceFromBottom < 100) {
+  if (wasNearBottom) {
     scrollToDown();
   } else {
     showScrollToBottom.value = true;
   }
 };
 
-/** Something this user wrote was stored. Load it when this tab does not have it. */
-const acknowledge = async (ack: MessageAck) => {
-  if (
-    outbox.sentIds.has(ack.client_message_id ?? "") ||
-    messages.value.some((m) => m.id === ack.message_id)
-  ) {
-    return;
-  }
+/** True for a message on a page that is not here yet. Alone it would leave a hole. */
+const isOnOlderPage = (message: Message) =>
+  hasMore.value &&
+  Date.parse(message.timestamp) <= Date.parse(messages.value[0]?.timestamp) &&
+  !messages.value.some((m) => m.id === message.id);
 
-  // Not simply after the newest one, because a reply can be here already.
-  const time = Date.parse(ack.timestamp);
-  const previous = messages.value
-    .filter((m) => Date.parse(m.timestamp) < time)
-    .at(-1);
-  if (!previous) return syncMessages();
+/** Load everything that is new or edited since a change. */
+const catchUp = async (after: number) => {
+  isCatchingUp = true;
 
   try {
-    const response = await apiClient.get<ApiResponse<RoomMessage>>(
-      `/message/${ack.room_id}?limit=${pageLimit.value}&after_message_id=${previous.id}`,
-    );
-    response.data?.messages?.forEach(receiveMessage);
+    let isBehind = true;
+    while (isBehind) {
+      const { data } = await apiClient.get<ApiResponse<RoomMessage>>(
+        `/message/${roomId.value}?limit=${CHANGES_LIMIT}&after_change=${after}`,
+      );
+      if (!data) return;
+
+      if (data.last_change - after > MAX_MISSED_CHANGES) {
+        lastChange = null;
+        break;
+      }
+      const wasNearBottom = isNearBottom();
+      for (const message of data.messages ?? []) {
+        if (!isOnOlderPage(message)) receiveMessage(message);
+      }
+
+      const next = data.next_after_change ?? after;
+      lastChange = Math.max(lastChange ?? 0, next);
+      isBehind = next > after && (!!data.has_more || next < newestChange);
+      after = next;
+      // Without waiting for the smooth way down, or the next page is not followed.
+      if (isBehind && wasNearBottom) await scrollToDown("instant");
+    }
   } catch (error) {
     console.error(error);
+  } finally {
+    isCatchingUp = false;
   }
+
+  if (lastChange === null) await loadNewest();
 };
 
-const editMessage = ({ id, content }: MessageEdit) => {
+/** Load the first page, or what was missed since. */
+const syncMessages = () =>
+  lastChange === null ? loadNewest() : catchUp(lastChange);
+
+/** There is a change with this number. Load it when it is not here. */
+const hearOf = (change: number) => {
+  newestChange = Math.max(newestChange, change);
+  if (lastChange === null || isCatchingUp) return;
+  if (newestChange > lastChange) catchUp(lastChange);
+};
+
+/** The change with this number is here now. One that was skipped is loaded. */
+const follow = (change = 0) => {
+  if (lastChange !== null && change === lastChange + 1) lastChange = change;
+  hearOf(change);
+};
+
+/** Something this user wrote was stored. The ack does not have the text. */
+const acknowledge = (ack: MessageAck) => {
+  // What this tab sent comes with the answer to it.
+  if (!outbox.sentIds.has(ack.client_message_id ?? "")) hearOf(ack.change);
+};
+
+const editMessage = ({ id, content, change }: MessageEdit) => {
   const message = messages.value.find((m) => m.id === id);
-  if (message) message.content = content;
+  if (message && (message.change ?? 0) < change) {
+    message.content = content;
+    message.change = change;
+  }
+  follow(change);
 };
 
 /** Find the room of a direct chat that was opened from the user list. */
@@ -550,6 +610,7 @@ watch(
     )) {
       insertMessage(message);
       adoptRoom(message.room_id);
+      follow(message.change);
 
       if (rejected.length > 0) {
         toast.add({
@@ -657,9 +718,11 @@ watch(
         timestamp: new Date(msg.timestamp || Date.now()).toISOString(),
         attachments: msg.attachments,
         files: msg.files,
+        change: msg.change,
       };
 
       receiveMessage(incomingMessage);
+      follow(msg.change);
     }
     websocket.setLastMessage(null);
   },

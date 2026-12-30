@@ -42,6 +42,8 @@ export interface Message {
   /** The files of `attachments`, in the same order. */
   files?: AttachmentFile[];
   client_message_id?: string;
+  /** The number it got in its room when it was sent or last edited. */
+  change?: number;
   /** Only on messages that the server has not stored. */
   status?: "sending" | "failed";
   /** Why sending failed, when trying again will not simply help. */
