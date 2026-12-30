@@ -6,7 +6,6 @@ import type {
 } from "@/types/chatMessage";
 import type { RoomMember } from "@/types/room";
 import { Icon } from "@iconify/vue";
-import { Button } from "primevue";
 import AvatarImage from "./AvatarImage.vue";
 import { ref, watch } from "vue";
 
@@ -109,53 +108,6 @@ watch(
             {{ membersFormat((props.data as RoomDetailHeader)?.members) }}
           </p>
         </div>
-      </div>
-
-      <div class="flex gap-1 shrink-0">
-        <Button
-          v-tooltip.bottom="{
-            value: 'Search',
-            pt: {
-              arrow: {
-                style: {
-                  borderBottomColor: 'var(--p-primary-color)',
-                },
-              },
-              text: 'bg-primary! text-primary-contrast! text-sm! font-regular!',
-            },
-          }"
-          unstyled
-          class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
-        >
-          <template #icon>
-            <Icon
-              icon="material-symbols:search"
-              class="size-6 text-primary-base"
-            />
-          </template>
-        </Button>
-        <Button
-          v-tooltip.bottom="{
-            value: 'Menu',
-            pt: {
-              arrow: {
-                style: {
-                  borderBottomColor: 'var(--p-primary-color)',
-                },
-              },
-              text: 'bg-primary! text-primary-contrast! text-sm! font-regular!',
-            },
-          }"
-          unstyled
-          class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
-        >
-          <template #icon>
-            <Icon
-              icon="material-symbols:more-vert"
-              class="size-6 text-primary-base"
-            />
-          </template>
-        </Button>
       </div>
     </div>
   </div>

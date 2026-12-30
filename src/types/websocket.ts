@@ -8,6 +8,7 @@ export interface BroadcastMessage {
   sender_id?: string;
   sender_name?: string;
   message_id?: string;
+  change?: number;
   data?: any;
   timestamp?: number | string;
   attachments?: string[];
@@ -23,6 +24,7 @@ export interface WsIncomingMessage {
   sender_name?: string; // `json:"sender_name,omitempty"`
   reply_to?: string | null; // `json:"reply_to,omitempty"` (UUID as string)
   message_id?: string;
+  change?: number; // `json:"change"` — from MessageResponse
   /**
    * new_room has the ApiRoom as its data. room_updated and room_removed only have a
    * room_id. message.ack has a MessageAck and message_updated a MessageEdit.
@@ -43,6 +45,7 @@ export interface MessageAck {
   client_message_id?: string;
   message_id: string;
   timestamp: string;
+  change: number;
 }
 
 /** Someone changed the text of a message. */
@@ -50,6 +53,7 @@ export interface MessageEdit {
   id: string;
   room_id: string;
   content: string;
+  change: number;
 }
 
 export interface WebSocketState {

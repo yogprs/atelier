@@ -346,28 +346,6 @@ watch(
                 <Icon icon="bx:message-add" class="size-6 text-primary-base" />
               </template>
             </Button>
-            <Button
-              v-tooltip.bottom="{
-                value: 'Menu',
-                pt: {
-                  arrow: {
-                    style: {
-                      borderBottomColor: 'var(--p-primary-color)',
-                    },
-                  },
-                  text: 'bg-primary! text-primary-contrast! text-sm! font-regular!',
-                },
-              }"
-              unstyled
-              class="touch-target flex gap-4 p-2 rounded-full cursor-pointer hover:scale-110 transition-all duration-500 hover:bg-[#F0F2FF]"
-            >
-              <template #icon>
-                <Icon
-                  icon="material-symbols:more-vert"
-                  class="size-6 text-primary-base"
-                />
-              </template>
-            </Button>
           </div>
         </div>
         <div ref="scrollChat" class="w-full h-full overflow-y-auto scroll-chat">

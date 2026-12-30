@@ -58,6 +58,10 @@ export interface RoomMessage {
   Has_more: boolean;
   next_cursor: string | null;
   has_more?: boolean;
+  /** The number of the room just before the messages were read. */
+  last_change: number;
+  /** Only with `after_change`: where to continue. */
+  next_after_change?: number;
   error?: string;
 }
 

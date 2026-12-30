@@ -122,6 +122,7 @@ export const useWebSocketStore = defineStore("websocket", {
           sender_id: parsed?.sender_id,
           sender_name: parsed?.sender_name,
           message_id: parsed?.id,
+          change: parsed?.change,
           data: parsed,
           timestamp: parsed?.timestamp || Date.now(),
           attachments: parsed?.attachments || [],

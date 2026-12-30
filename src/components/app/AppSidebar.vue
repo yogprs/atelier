@@ -6,7 +6,6 @@ import { Icon } from "@iconify/vue";
 import {
   Button,
   Popover,
-  ToggleSwitch,
   Divider,
   useConfirm,
   useToast,
@@ -36,12 +35,6 @@ const menus = computed(() => [
     path: "/app/chats",
     open: () => router.push("/app/chats"),
   },
-  {
-    name: "Calls",
-    icon: "material-symbols:call-outline",
-    iconActive: "material-symbols:call",
-    path: "/app/calls",
-  },
   ...(own.isStaff
     ? [
         {
@@ -56,7 +49,6 @@ const menus = computed(() => [
 ]);
 
 const op = ref();
-const notificationsEnabled = ref(true);
 const showEditProfile = ref(false);
 
 const toggleProfileMenu = (event: Event) => {
@@ -149,7 +141,7 @@ onMounted(() => {
           <Button
             unstyled
             :aria-label="menu.name"
-            @click="menu.open?.()"
+            @click="menu.open()"
             v-tooltip.right="{
               value: menu.name,
               pt: {
@@ -253,71 +245,6 @@ onMounted(() => {
                 <span
                   class="text-sm font-medium text-neutral-700 group-hover:text-primary-base"
                   >Blocked people</span
-                >
-              </Button>
-              <Button
-                unstyled
-                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
-              >
-                <Icon
-                  icon="lucide:credit-card"
-                  class="text-neutral-500 size-4 group-hover:text-primary-base"
-                />
-                <span
-                  class="text-sm font-medium text-neutral-700 group-hover:text-primary-base"
-                  >Manage Subscription</span
-                >
-              </Button>
-
-              <div
-                class="flex items-center justify-between p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] transition-colors w-full text-left group"
-              >
-                <div class="flex items-center gap-3">
-                  <Icon
-                    icon="lucide:bell"
-                    class="text-neutral-500 size-4 group-hover:text-primary-base"
-                  />
-                  <span
-                    class="text-sm font-medium text-neutral-700 group-hover:text-primary-base"
-                    >Notifications</span
-                  >
-                </div>
-                <ToggleSwitch
-                  v-model="notificationsEnabled"
-                  :pt="{ root: 'scale-75 origin-right' }"
-                />
-              </div>
-
-              <Button
-                unstyled
-                class="flex items-center justify-between p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
-              >
-                <div class="flex items-center gap-3">
-                  <Icon
-                    icon="lucide:globe"
-                    class="text-neutral-500 size-4 group-hover:text-primary-base"
-                  />
-                  <span
-                    class="text-sm font-medium text-neutral-700 group-hover:text-primary-base"
-                    >Language</span
-                  >
-                </div>
-                <span class="text-xs font-semibold text-primary-base"
-                  >English</span
-                >
-              </Button>
-
-              <Button
-                unstyled
-                class="flex items-center gap-3 p-2 pointer-coarse:min-h-11 rounded-lg hover:bg-[#F0F2FF] hover:text-primary-base transition-colors w-full text-left cursor-pointer group"
-              >
-                <Icon
-                  icon="lucide:history"
-                  class="text-neutral-500 size-4 group-hover:text-primary-base"
-                />
-                <span
-                  class="text-sm font-medium text-neutral-700 group-hover:text-primary-base"
-                  >Transaction History</span
                 >
               </Button>
             </div>

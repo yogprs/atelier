@@ -6,6 +6,9 @@ import type { UploadBatch } from "@/types/upload";
 import { sendAttachments } from "@/services/upload/uploadService";
 import { defineStore } from "pinia";
 
+/** In characters. The backend checks it again, this only answers sooner. */
+export const MAX_TEXT_LENGTH = 10_000;
+
 const SEND_TIMEOUT_MS = 20_000;
 
 /** A message that the server has not confirmed yet. */
@@ -220,8 +223,16 @@ export const useOutboxStore = defineStore("outbox", {
           error.status === 403;
         if (item.refused) {
           item.error = "Not sent. This person can't be contacted.";
-        } else if (item.files.length > 0 && !item.retryable) {
-          item.error = (error as ApiError).message;
+        } else if (error instanceof ApiError && !item.retryable) {
+          item.error = error.message;
+          // The same text gets the same answer. Files are uploaded again, which can help.
+          if (item.files.length === 0) {
+            item.refused = true;
+            item.error =
+              error.status === 403
+                ? "Not sent. You are not in this group any more."
+                : `Not sent: ${error.message}.`;
+          }
         }
       }
     },
