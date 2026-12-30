@@ -25,7 +25,7 @@ import { Form } from "@primevue/forms";
 import type { CheckDirect } from "@/types/direct";
 import { useEscape } from "@/composables/useEscape";
 import { useReport } from "@/composables/useReport";
-import { useOutboxStore } from "@/stores/outbox";
+import { MAX_TEXT_LENGTH, useOutboxStore } from "@/stores/outbox";
 import {
   DOCUMENT_TYPES,
   MAX_FILE_SIZE,
@@ -331,6 +331,18 @@ const handleSendMessage = () => {
   const content = messageModel.value ?? "";
   const files = [...pendingImages.value, ...pendingFiles.value];
   if (!content.trim() && files.length === 0) return;
+
+  // The text stays in the field, so it can be made shorter.
+  const { length } = [...content];
+  if (length > MAX_TEXT_LENGTH) {
+    toast.add({
+      severity: "warn",
+      summary: `A message can have up to ${MAX_TEXT_LENGTH.toLocaleString("en")} characters.`,
+      detail: `This one has ${length.toLocaleString("en")}.`,
+      life: 5000,
+    });
+    return;
+  }
 
   outbox.send({
     conversation: props.conversation,
