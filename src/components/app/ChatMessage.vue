@@ -1008,30 +1008,6 @@ onUnmounted(() => {
               </template>
             </Button>
 
-            <Button
-              v-tooltip.top="{
-                value: 'Emojis, GIFs, Stickers',
-                pt: {
-                  arrow: {
-                    style: {
-                      borderBottomColor: 'var(--p-primary-color)',
-                    },
-                  },
-                  text: 'bg-primary! text-primary-contrast! text-sm! font-regular!',
-                },
-              }"
-              unstyled
-              class="touch-target pointer-coarse:my-0 flex gap-4 p-2 my-1 items-center rounded-full cursor-pointer transition-all duration-500 hover:bg-[#F0F2FF]"
-            >
-              <template #icon>
-                <span>
-                  <Icon
-                    icon="material-symbols:sticker-outline"
-                    class="size-6"
-                  />
-                </span>
-              </template>
-            </Button>
             <InputText
               v-model="messageModel"
               name="message"
