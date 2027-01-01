@@ -1,4 +1,4 @@
-import type { AttachmentFile } from "./chatMessage";
+import type { AttachmentFile, Message } from "./chatMessage";
 
 export interface BroadcastMessage {
   room_id: string;
@@ -48,11 +48,18 @@ export interface MessageAck {
   change: number;
 }
 
-/** Someone changed the text of a message. */
-export interface MessageEdit {
-  id: string;
-  room_id: string;
-  content: string;
+/** Someone changed the text of a message, or deleted it for everyone. */
+export interface MessageEdit
+  extends Pick<
+    Message,
+    | "id"
+    | "room_id"
+    | "content"
+    | "message_type"
+    | "edited_at"
+    | "deleted"
+    | "deleted_by"
+  > {
   change: number;
 }
 

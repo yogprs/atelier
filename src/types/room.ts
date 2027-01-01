@@ -45,6 +45,8 @@ export interface LastMessage {
   user_name: string;
   message_type: string;
   timestamp: string;
+  /** Removed for everyone. The content says so. */
+  deleted?: boolean;
 }
 
 export type DirectRoomStore = {

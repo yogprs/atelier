@@ -83,13 +83,18 @@ export function useRoomList(onTop: () => void) {
   const removeRoom = (id: string) =>
     change(rooms.value.filter((room) => room.id !== id));
 
-  const editMessage = ({ id, content }: MessageEdit) =>
+  /** The text of a message was changed, or the message was deleted. */
+  const editMessage = ({ id, content, message_type, deleted }: MessageEdit) =>
     change(
-      rooms.value.map((room) =>
-        room.last_message?.id === id
-          ? { ...room, last_message: { ...room.last_message, content } }
-          : room,
-      ),
+      rooms.value.map((room) => {
+        const last = room.last_message;
+        // Nothing changes a deleted message, so an edit that comes later is older.
+        if (last?.id !== id || last.deleted) return room;
+        return {
+          ...room,
+          last_message: { ...last, content, message_type, deleted },
+        };
+      }),
     );
 
   /** Something this user wrote was stored. The ack does not have the text. */
@@ -113,6 +118,8 @@ export function useRoomList(onTop: () => void) {
         user_name: message.sender_name,
         message_type: message.message_type,
         timestamp: message.timestamp,
+        // On another device, before the answer to a second try came.
+        deleted: message.deleted,
       });
     },
     // Two messages right after each other are both needed.
