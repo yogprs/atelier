@@ -2,7 +2,8 @@
 import type { AttachmentFile, MessageType } from "@/types/chatMessage";
 import { Icon } from "@iconify/vue";
 import { Image } from "primevue";
-import { computed, ref } from "vue";
+import { unblockBodyScroll } from "primevue/utils";
+import { computed, onBeforeUnmount, ref } from "vue";
 import photoUnavailable from "@/assets/images/photo-unavailable.svg";
 
 const props = defineProps<{
@@ -47,6 +48,12 @@ const visibleImages = computed(() =>
 const hiddenCount = computed(
   () => images.value.length - visibleImages.value.length,
 );
+
+// An open photo locks the page, and forgets to unlock it when the message is deleted.
+const isPhotoOpen = ref<boolean>(false);
+onBeforeUnmount(() => {
+  if (isPhotoOpen.value) unblockBodyScroll();
+});
 </script>
 
 <template>
@@ -81,6 +88,8 @@ const hiddenCount = computed(
             },
           }"
           @error="failedUrls.push(image.url)"
+          @show="isPhotoOpen = true"
+          @hide="isPhotoOpen = false"
         />
       </div>
       <button
