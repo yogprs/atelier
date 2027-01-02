@@ -392,7 +392,10 @@ watch(
                           )
                         }}
                       </span>
-                      {{ getLastMessageText(room?.last_message) }}
+                      {{ " " }}
+                      <span :class="{ italic: room?.last_message?.deleted }">
+                        {{ getLastMessageText(room?.last_message) }}
+                      </span>
                     </p>
                   </div>
                   <div

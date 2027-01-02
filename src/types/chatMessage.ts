@@ -44,6 +44,12 @@ export interface Message {
   client_message_id?: string;
   /** The number it got in its room when it was sent or last edited. */
   change?: number;
+  /** When the sender last changed the text. */
+  edited_at?: string;
+  /** Removed for everyone. The content says so, and there are no files. */
+  deleted?: boolean;
+  /** Who removed it: the sender, or an admin of the group. */
+  deleted_by?: string;
   /** Only on messages that the server has not stored. */
   status?: "sending" | "failed";
   /** Why sending failed, when trying again will not simply help. */

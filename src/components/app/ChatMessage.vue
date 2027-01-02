@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  useSlots,
+  watch,
+} from "vue";
 import type {
   ChatMessageProps,
   Message,
@@ -24,6 +32,7 @@ import { useWebSocketStore } from "@/stores/websocket";
 import { Form } from "@primevue/forms";
 import type { CheckDirect } from "@/types/direct";
 import { useEscape } from "@/composables/useEscape";
+import { useMessageActions } from "@/composables/useMessageActions";
 import { useReport } from "@/composables/useReport";
 import { MAX_TEXT_LENGTH, useOutboxStore } from "@/stores/outbox";
 import {
@@ -32,6 +41,7 @@ import {
   MAX_FILES,
   PHOTO_TYPES,
 } from "@/services/upload/uploadService";
+import DialogEditMessage from "./DialogEditMessage.vue";
 import MessageAttachments from "./chat/MessageAttachments.vue";
 
 const toast = useToast();
@@ -40,6 +50,7 @@ const outbox = useOutboxStore();
 const websocket = useWebSocketStore();
 
 const props = defineProps<ChatMessageProps>();
+const slots = useSlots();
 const roomId = ref<string | null>(props.idRoom || null);
 const pageLimit = ref<number>(40);
 /** Messages stored on the server, oldest first. */
@@ -52,7 +63,7 @@ const CHANGES_LIMIT = 100;
 /** Someone who missed more than this starts again at the newest page. */
 const MAX_MISSED_CHANGES = 500;
 
-// The server numbers every new and every edited message of a room, without gaps.
+// The server numbers every new, edited and deleted message of a room, without gaps.
 /** Every change up to this one is here. Null until the newest page has been loaded. */
 let lastChange: number | null = null;
 /** The highest number that was heard of. */
@@ -292,10 +303,19 @@ const toggleAttachment = (event: MouseEvent) => {
 
 const { report } = useReport();
 
-/** The message with an open menu, and where the menu is. */
-const messageMenu = ref<{ message: Message; x: number; y: number } | null>(
-  null,
-);
+interface MessageOption {
+  label: string;
+  icon: string;
+  isDanger?: boolean;
+  action: () => void;
+}
+
+/** The open menu of a message, and where it is. */
+const messageMenu = ref<{
+  options: MessageOption[];
+  x: number;
+  y: number;
+} | null>(null);
 
 const closeMessageMenu = () => {
   messageMenu.value = null;
@@ -303,14 +323,54 @@ const closeMessageMenu = () => {
 
 useEscape(() => messageMenu.value !== null, closeMessageMenu);
 
-/** What someone else wrote. The sender is unknown once their account is gone. */
-const canReport = (message: Message) =>
-  message.message_type !== "system" &&
-  !!message.sender_id &&
-  message.sender_id !== auth.user?.user_id;
+const { isOwn, canEdit, canDelete, canReport, askToDelete } =
+  useMessageActions(applyEdit);
+
+const editingId = ref<string | null>(null);
+/** Nothing is left to edit once the message was deleted. */
+const editing = computed(
+  () =>
+    messages.value.find((m) => m.id === editingId.value && !m.deleted) ?? null,
+);
+
+const getOptions = (message: Message): MessageOption[] => {
+  const options: MessageOption[] = [];
+  // Who cannot write here any more cannot change what is there either.
+  if (canEdit(message) && !slots.composer) {
+    options.push({
+      label: "Edit",
+      icon: "mdi:pencil-outline",
+      action: () => (editingId.value = message.id),
+    });
+  }
+  if (canDelete(message)) {
+    options.push({
+      label: "Delete",
+      icon: "mdi:delete-outline",
+      isDanger: true,
+      action: () => askToDelete(message),
+    });
+  }
+  if (canReport(message)) {
+    options.push({
+      label: "Report",
+      icon: "carbon:warning-alt",
+      isDanger: true,
+      action: () =>
+        report({
+          type: "message",
+          id: message.id,
+          name: message.sender_name,
+          userId: message.sender_id,
+        }),
+    });
+  }
+  return options;
+};
 
 const openMessageMenu = (event: MouseEvent, message: Message) => {
-  if (!canReport(message)) {
+  const options = getOptions(message);
+  if (options.length === 0) {
     toggleMessageSelection(message.id);
     return;
   }
@@ -320,23 +380,19 @@ const openMessageMenu = (event: MouseEvent, message: Message) => {
   const x = isClick ? button.left : event.clientX;
   const y = isClick ? button.bottom : event.clientY;
   // Inside of the screen, with the size of the menu below.
+  const height = options.length * 44 + 26;
   messageMenu.value = {
-    message,
+    options,
     x: Math.max(8, Math.min(x, window.innerWidth - 176)),
-    y: Math.min(y, window.innerHeight - 64),
+    y: Math.max(8, Math.min(y, window.innerHeight - height)),
   };
 };
 
-const reportMessage = () => {
-  const message = messageMenu.value?.message;
-  closeMessageMenu();
-  if (!message) return;
-  report({
-    type: "message",
-    id: message.id,
-    name: message.sender_name,
-    userId: message.sender_id,
-  });
+/** What is left in the place of a deleted message. */
+const deletedText = ({ content, deleted_by, sender_id }: Message) => {
+  if (!deleted_by) return content;
+  if (deleted_by === auth.user?.user_id) return "You deleted this message";
+  return deleted_by === sender_id ? content : "Deleted by an admin";
 };
 
 const handleSendMessage = () => {
@@ -497,7 +553,7 @@ const isOnOlderPage = (message: Message) =>
   Date.parse(message.timestamp) <= Date.parse(messages.value[0]?.timestamp) &&
   !messages.value.some((m) => m.id === message.id);
 
-/** Load everything that is new or edited since a change. */
+/** Load everything that is new, edited or deleted since a change. */
 const catchUp = async (after: number) => {
   isCatchingUp = true;
 
@@ -557,14 +613,23 @@ const acknowledge = (ack: MessageAck) => {
   if (!outbox.sentIds.has(ack.client_message_id ?? "")) hearOf(ack.change);
 };
 
-const editMessage = ({ id, content, change }: MessageEdit) => {
-  const message = messages.value.find((m) => m.id === id);
-  if (message && (message.change ?? 0) < change) {
-    message.content = content;
-    message.change = change;
+/** The text of a message was changed, or the message was deleted. */
+function applyEdit(edit: MessageEdit) {
+  const message = messages.value.find((m) => m.id === edit.id);
+  if (message && (message.change ?? 0) < edit.change) {
+    message.content = edit.content;
+    message.message_type = edit.message_type;
+    message.change = edit.change;
+    message.edited_at = edit.edited_at;
+    message.deleted = edit.deleted;
+    message.deleted_by = edit.deleted_by;
+    if (edit.deleted) {
+      message.attachments = undefined;
+      message.files = undefined;
+    }
   }
-  follow(change);
-};
+  follow(edit.change);
+}
 
 /** Find the room of a direct chat that was opened from the user list. */
 const findDirectRoom = async () => {
@@ -693,7 +758,7 @@ watch(
 
     if (msg.room_id === roomId.value) {
       if (msg.type === "message.ack") acknowledge(msg.data.data);
-      if (msg.type === "message_updated") editMessage(msg.data.data);
+      if (msg.type === "message_updated") applyEdit(msg.data.data);
     }
 
     const isChatMessage =
@@ -838,7 +903,7 @@ onUnmounted(() => {
                   {{ message?.sender_name }}
                 </span>
                 <button
-                  v-if="canReport(message)"
+                  v-if="getOptions(message).length > 0"
                   type="button"
                   aria-label="Message options"
                   class="touch-area relative -mr-1 shrink-0 cursor-pointer rounded-full text-neutral-textMuted opacity-0 transition-opacity group-hover:opacity-100 hover:text-black focus-visible:opacity-100 pointer-coarse:opacity-100"
@@ -859,7 +924,13 @@ onUnmounted(() => {
               />
               <!-- Content Message -->
               <p
-                v-if="message?.content"
+                v-if="message?.deleted"
+                :class="`text-xs italic pointer-coarse:text-sm ${isOwn(message) ? 'text-white/70 pt-2' : 'text-slate-500'}`"
+              >
+                {{ deletedText(message) }}
+              </p>
+              <p
+                v-else-if="message?.content"
                 :class="`text-xs pointer-coarse:text-sm ${message?.sender_id === auth?.user?.user_id ? 'text-white pt-2' : 'text-primary-base'}`"
               >
                 {{ message?.content }}
@@ -868,6 +939,20 @@ onUnmounted(() => {
                 <span
                   :class="`flex items-center gap-1 text-[10px] ${message?.sender_id === auth?.user?.user_id ? 'text-[#ffffff99]' : 'text-neutral-textMuted'}`"
                 >
+                  <!-- Next to the time, because there is no name above it. -->
+                  <button
+                    v-if="isOwn(message) && getOptions(message).length > 0"
+                    type="button"
+                    aria-label="Message options"
+                    class="touch-area relative -my-1 shrink-0 cursor-pointer rounded-full opacity-0 transition-opacity group-hover:opacity-100 hover:text-white focus-visible:opacity-100 pointer-coarse:opacity-100"
+                    @click.stop="openMessageMenu($event, message)"
+                  >
+                    <Icon
+                      icon="material-symbols:keyboard-arrow-down-rounded"
+                      class="size-5"
+                    />
+                  </button>
+                  <span v-if="message?.edited_at">Edited</span>
                   {{ formatTime(message?.timestamp) }}
                   <Icon
                     v-if="message?.status === 'sending'"
@@ -1162,15 +1247,27 @@ onUnmounted(() => {
       @click.stop
     >
       <button
+        v-for="option in messageMenu.options"
+        :key="option.label"
         type="button"
-        class="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-sm text-red-500 hover:bg-neutral-100"
-        @click="reportMessage"
+        class="flex w-full cursor-pointer items-center gap-3 px-4 py-2 pointer-coarse:min-h-11 text-sm hover:bg-neutral-100"
+        :class="{ 'text-red-500': option.isDanger }"
+        @click="
+          closeMessageMenu();
+          option.action();
+        "
       >
-        <Icon icon="carbon:warning-alt" class="size-4" />
-        <span>Report</span>
+        <Icon :icon="option.icon" class="size-4" />
+        <span>{{ option.label }}</span>
       </button>
     </div>
   </div>
+
+  <DialogEditMessage
+    :message="editing"
+    @saved="applyEdit"
+    @close="editingId = null"
+  />
 
   <!-- Dialog Attachments -->
   <div
